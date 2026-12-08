@@ -6,7 +6,7 @@ on:
     # 3:30 PM, 4:00 PM, 4:30 PM, 5:00 PM, and 5:30 PM IST (UTC +5:30)
     - cron: '30 7-11 * * 1-5'
     - cron: '0 8-12 * * 1-5'
-  workflow_dispatch:
+  workflow_dispatch: # Allows manual testing anytime
 
 concurrency:
   group: rbi-rates-update
@@ -31,6 +31,58 @@ jobs:
         run: |
           pip install -r requirements.txt
           playwright install chromium --with-deps
+
+      - name: Merge historical CSV if present
+        run: |
+          python -c '
+          import os
+          import pandas as pd
+
+          hist_path = "rbi_forex_reference_rates (4).csv"
+          main_path = "rbi_forex_reference_rates_long.csv"
+
+          if not os.path.exists(hist_path):
+              print("No historical CSV found; skipping merge.")
+              raise SystemExit(0)
+
+          def norm_dates(s):
+              s = s.astype(str).str.strip()
+              iso = s.str.match(r"^\d{4}-\d{2}-\d{2}$")
+              out = pd.Series(pd.NA, index=s.index, dtype="object")
+              out[iso] = s[iso]
+              if (~iso).any():
+                  out.loc[~iso] = pd.to_datetime(
+                      s[~iso], format="mixed", dayfirst=True, errors="coerce"
+                  ).dt.strftime("%Y-%m-%d")
+              return out
+
+          hist = pd.read_csv(hist_path)
+          hist["date"] = norm_dates(hist["date"])
+          hist["currency"] = hist["currency"].astype(str).str.strip().str.upper()
+          hist["rate"] = pd.to_numeric(hist["rate"], errors="coerce")
+          hist["unit"] = pd.to_numeric(hist["unit"], errors="coerce").astype("Int64")
+          hist = hist.dropna(subset=["date", "currency", "rate", "unit"])
+
+          if os.path.exists(main_path):
+              main = pd.read_csv(main_path)
+              main["date"] = norm_dates(main["date"])
+              main["currency"] = main["currency"].astype(str).str.strip().str.upper()
+              main["rate"] = pd.to_numeric(main["rate"], errors="coerce")
+              main["unit"] = pd.to_numeric(main["unit"], errors="coerce").astype("Int64")
+              main = main.dropna(subset=["date", "currency", "rate", "unit"])
+          else:
+              main = pd.DataFrame(columns=["date", "currency", "rate", "unit"])
+
+          merged = (
+              pd.concat([hist, main], ignore_index=True)
+              .drop_duplicates(subset=["date", "currency"], keep="last")
+              .sort_values(by=["date", "currency"])
+              .reset_index(drop=True)
+          )
+          merged["unit"] = merged["unit"].astype(int)
+          merged.to_csv(main_path, index=False)
+          print(f"Merged {len(merged)} total rows ({merged[\"date\"].min()} to {merged[\"date\"].max()}).")
+          '
 
       - name: Run RBI scraper script
         run: python update_csv.py
