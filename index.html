@@ -280,10 +280,10 @@
         allData = lines.slice(1).map(function(line) {
           var parts = line.split(',');
           return {
-            date: parts[0],
-            currency: parts[1],
-            rate: parseFloat(parts[2]),
-            unit: parseFloat(parts[3]) || 1
+            date: parts.at(0),
+            currency: parts.at(1),
+            rate: parseFloat(parts.at(2)),
+            unit: parseFloat(parts.at(3)) || 1
           };
         }).filter(function(d) { return d.date && !isNaN(d.rate); });
         initDashboard();
@@ -296,13 +296,13 @@
       var dateSet = {};
       allData.forEach(function(d) { dateSet[d.date] = true; });
       var dates = Object.keys(dateSet).sort();
-      var latestDate = dates[dates.length - 1];
-      var prevDate = dates[dates.length - 2];
+      var latestDate = dates.at(-1);
+      var prevDate = dates.at(-2);
 
       document.getElementById('lastUpdated').textContent = 'Latest Data: ' + latestDate + ' • Auto-synced from GitHub • Managed by Diamond Goyal';
 
       var latestRows = allData.filter(function(d) { return d.date === latestDate; });
-var prevRows = allData.filter(function(d) { return d.date === prevDate; });
+      var prevRows = allData.filter(function(d) { return d.date === prevDate; });
 var prevMap = {};
 prevRows.forEach(function(r) { prevMap[r.currency] = r.rate; });
 var grid = document.getElementById('cardsGrid');
@@ -429,9 +429,9 @@ var y = padT + (1 - (d.rate - min) / range) * (h - padT - padB);
 return { x: x, y: y, date: d.date, rate: d.rate };
 });
 var points = coords.map(function(c) { return c.x.toFixed(1) + ',' + c.y.toFixed(1); }).join(' ');
-var firstDate = data[0].date;
-var midDate = data[Math.floor(data.length / 2)].date;
-var lastDate = data[data.length - 1].date;
+var firstDate = data.at(0).date;
+var midDate = data.at(Math.floor(data.length / 2)).date;
+var lastDate = data.at(-1).date;
 var tooltip = document.createElement('div');
 tooltip.className = 'tooltip';
 var tipDate = document.createElement('span');
@@ -475,7 +475,7 @@ return;
 }
 var ratio = (relX - padL) / (w - padL - padR);
 var idx = Math.min(coords.length - 1, Math.max(0, Math.round(ratio * (coords.length - 1))));
-var pt = coords[idx];
+var pt = coords.at(idx);
 hoverLine.setAttribute('x1', pt.x);
 hoverLine.setAttribute('x2', pt.x);
 hoverLine.style.display = 'block';
@@ -493,7 +493,7 @@ tooltip.style.top = Math.max(0, pxY - 25) + 'px';
 }
 svg.addEventListener('mousemove', function(e) { handleMove(e.clientX); });
 svg.addEventListener('touchmove', function(e) {
-if (e.touches.length) handleMove(e.touches[0].clientX);
+if (e.touches.length) handleMove(e.touches.item(0).clientX);
 }, { passive: true });
 svg.addEventListener('mouseleave', function() {
 tooltip.style.display = 'none';
