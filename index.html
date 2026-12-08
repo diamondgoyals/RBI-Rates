@@ -121,13 +121,113 @@
       padding: 0.45rem 0.75rem;
       font-size: 0.875rem;
       outline: none;
+      background: #fff;
     }
     select:focus, input:focus { border-color: var(--accent); }
     input { width: 260px; max-width: 100%; }
 
+    /* Converter */
+    .converter-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 1rem;
+      align-items: end;
+    }
+    @media (max-width: 720px) {
+      .converter-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .conv-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .conv-field label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .conv-input-group {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .conv-input-group input {
+      width: 100%;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .conv-input-group select {
+      min-width: 110px;
+      font-weight: 600;
+    }
+    .swap-btn {
+      background: #eef2ff;
+      color: var(--accent);
+      border: 1px solid #c7d2fe;
+      border-radius: 8px;
+      padding: 0.5rem 0.85rem;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+      height: 38px;
+    }
+    .swap-btn:hover {
+      background: #e0e7ff;
+    }
+    .conv-summary {
+      margin-top: 0.9rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .conv-summary strong {
+      color: var(--text);
+    }
+
     /* Chart */
-    .chart-box { width: 100%; height: 260px; position: relative; }
+    .chart-box {
+      width: 100%;
+      height: 260px;
+      position: relative;
+      cursor: crosshair;
+      user-select: none;
+    }
     svg { width: 100%; height: 100%; overflow: visible; }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+      white-space: nowrap;
+      transform: translate(-50%, -115%);
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      z-index: 10;
+    }
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+    .chart-tooltip .tt-date {
+      color: #c7d2fe;
+      font-size: 0.72rem;
+    }
+    .chart-tooltip .tt-rate {
+      font-weight: 700;
+      font-size: 0.95rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
 
     /* Table */
     .table-wrap {
@@ -180,6 +280,39 @@
 
     <section class="panel">
       <div class="panel-header">
+        <h2>Currency Converter Calculator</h2>
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+          <label for="convDateSelect" style="font-size:0.8rem; color:var(--muted); font-weight:600;">Rate Date:</label>
+          <select id="convDateSelect"></select>
+        </div>
+      </div>
+      <div class="converter-grid">
+        <div class="conv-field">
+          <label for="convFromAmount">Amount</label>
+          <div class="conv-input-group">
+            <input type="number" id="convFromAmount" value="1" min="0" step="any" />
+            <select id="convFromCurrency"></select>
+          </div>
+        </div>
+
+        <button type="button" id="swapCurrencyBtn" class="swap-btn" title="Swap currencies">⇄</button>
+
+        <div class="conv-field">
+          <label for="convToAmount">Converted Amount</label>
+          <div class="conv-input-group">
+            <input type="number" id="convToAmount" min="0" step="any" />
+            <select id="convToCurrency"></select>
+          </div>
+        </div>
+      </div>
+      <div class="conv-summary">
+        <span id="convRateText">Loading reference rate...</span>
+        <span>Calculated using official RBI reference rates</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
         <h2>Historical Exchange Rate Trend</h2>
         <select id="currencySelect">
           <option value="USD">USD (1 Unit)</option>
@@ -227,7 +360,12 @@
         const lines = text.trim().split(/\r?\n/);
         allData = lines.slice(1).map(line => {
           const [date, currency, rate, unit] = line.split(',');
-          return { date, currency, rate: parseFloat(rate), unit };
+          return {
+            date: date?.trim(),
+            currency: currency?.trim(),
+            rate: parseFloat(rate),
+            unit: parseFloat(unit) || 1
+          };
         }).filter(d => d.date && !isNaN(d.rate));
         initDashboard();
       })
@@ -248,6 +386,7 @@
         </div>
       `).join('');
 
+      initConverter(dates, latestDate);
       renderTable([...allData].reverse().slice(0, 200));
       drawChart('USD');
 
@@ -259,6 +398,75 @@
         );
         renderTable(filtered.slice(0, 200));
       });
+    }
+
+    function initConverter(dates, latestDate) {
+      const dateSelect = document.getElementById('convDateSelect');
+      const fromCurr = document.getElementById('convFromCurrency');
+      const toCurr = document.getElementById('convToCurrency');
+      const fromAmt = document.getElementById('convFromAmount');
+      const toAmt = document.getElementById('convToAmount');
+      const swapBtn = document.getElementById('swapCurrencyBtn');
+      const rateText = document.getElementById('convRateText');
+
+      // Populate date dropdown (newest first)
+      dateSelect.innerHTML = [...dates].reverse().map(d =>
+        `<option value="${d}">${d}${d === latestDate ? ' (Latest)' : ''}</option>`
+      ).join('');
+
+      const currencies = ['INR', ...[...new Set(allData.map(d => d.currency))].sort()];
+      const optionsHtml = currencies.map(c => `<option value="${c}">${c}</option>`).join('');
+      fromCurr.innerHTML = optionsHtml;
+      toCurr.innerHTML = optionsHtml;
+
+      fromCurr.value = currencies.includes('USD') ? 'USD' : currencies[1];
+      toCurr.value = 'INR';
+
+      // Returns INR value per 1 single unit of currency on selected date
+      function getInrPerUnit(curr, selectedDate) {
+        if (curr === 'INR') return 1;
+        const row = allData.find(d => d.date === selectedDate && d.currency === curr);
+        if (!row) return null;
+        return row.rate / (row.unit || 1);
+      }
+
+      function calculate(direction = 'forward') {
+        const selectedDate = dateSelect.value;
+        const fromRate = getInrPerUnit(fromCurr.value, selectedDate);
+        const toRate = getInrPerUnit(toCurr.value, selectedDate);
+
+        if (!fromRate || !toRate) {
+          rateText.textContent = 'Rate unavailable for selected date/currency.';
+          return;
+        }
+
+        const crossRate = fromRate / toRate;
+
+        if (direction === 'forward') {
+          const val = parseFloat(fromAmt.value);
+          toAmt.value = isNaN(val) ? '' : (val * crossRate).toFixed(4);
+        } else {
+          const val = parseFloat(toAmt.value);
+          fromAmt.value = isNaN(val) ? '' : (val / crossRate).toFixed(4);
+        }
+
+        rateText.innerHTML = `<strong>1 ${fromCurr.value}</strong> = <strong>${crossRate.toFixed(4)} ${toCurr.value}</strong> (as on ${selectedDate})`;
+      }
+
+      fromAmt.addEventListener('input', () => calculate('forward'));
+      toAmt.addEventListener('input', () => calculate('reverse'));
+      fromCurr.addEventListener('change', () => calculate('forward'));
+      toCurr.addEventListener('change', () => calculate('forward'));
+      dateSelect.addEventListener('change', () => calculate('forward'));
+
+      swapBtn.addEventListener('click', () => {
+        const temp = fromCurr.value;
+        fromCurr.value = toCurr.value;
+        toCurr.value = temp;
+        calculate('forward');
+      });
+
+      calculate('forward');
     }
 
     function renderTable(rows) {
@@ -280,18 +488,25 @@
       const min = Math.min(...rates), max = Math.max(...rates);
       const range = max - min || 1;
 
-      const points = data.map((d, i) => {
+      const coords = data.map((d, i) => {
         const x = padL + (i / (data.length - 1 || 1)) * (w - padL - padR);
         const y = padT + (1 - (d.rate - min) / range) * (h - padT - padB);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      }).join(' ');
+        return { x, y, date: d.date, rate: d.rate, unit: d.unit };
+      });
+
+      const points = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
       const firstDate = data[0].date;
       const midDate = data[Math.floor(data.length / 2)].date;
       const lastDate = data[data.length - 1].date;
 
-      document.getElementById('chartBox').innerHTML = `
-        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      const chartBox = document.getElementById('chartBox');
+      chartBox.innerHTML = `
+        <div class="chart-tooltip" id="chartTooltip">
+          <div class="tt-date" id="ttDate"></div>
+          <div class="tt-rate" id="ttRate"></div>
+        </div>
+        <svg id="trendSvg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
           <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4" />
           <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" />
           <text x="5" y="${padT + 5}" fill="#64748b" font-size="12">₹${max.toFixed(2)}</text>
@@ -300,8 +515,58 @@
           <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midDate}</text>
           <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastDate}</text>
           <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${points}" />
+          <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" style="display:none;" />
+          <circle id="hoverDot" cx="0" cy="0" r="5" fill="#4f46e5" stroke="#ffffff" stroke-width="2" style="display:none;" />
         </svg>
       `;
+
+      const svg = document.getElementById('trendSvg');
+      const hoverLine = document.getElementById('hoverLine');
+      const hoverDot = document.getElementById('hoverDot');
+      const tooltip = document.getElementById('chartTooltip');
+      const ttDate = document.getElementById('ttDate');
+      const ttRate = document.getElementById('ttRate');
+
+      function updateCursor(clientX) {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const relX = ((clientX - rect.left) / rect.width) * w;
+        const clampedX = Math.max(padL, Math.min(w - padR, relX));
+        const ratio = (clampedX - padL) / (w - padL - padR || 1);
+        const idx = Math.round(ratio * (coords.length - 1));
+        const pt = coords[idx];
+        if (!pt) return;
+
+        hoverLine.setAttribute('x1', pt.x.toFixed(1));
+        hoverLine.setAttribute('x2', pt.x.toFixed(1));
+        hoverLine.style.display = 'block';
+
+        hoverDot.setAttribute('cx', pt.x.toFixed(1));
+        hoverDot.setAttribute('cy', pt.y.toFixed(1));
+        hoverDot.style.display = 'block';
+
+        ttDate.textContent = `${pt.date} (${currency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
+        ttRate.textContent = `₹${pt.rate.toFixed(4)}`;
+
+        const leftPct = (pt.x / w) * 100;
+        const topPct = (pt.y / h) * 100;
+        tooltip.style.left = `${leftPct}%`;
+        tooltip.style.top = `${topPct}%`;
+        tooltip.classList.add('visible');
+      }
+
+      function hideCursor() {
+        hoverLine.style.display = 'none';
+        hoverDot.style.display = 'none';
+        tooltip.classList.remove('visible');
+      }
+
+      svg.addEventListener('mousemove', e => updateCursor(e.clientX));
+      svg.addEventListener('mouseleave', hideCursor);
+      svg.addEventListener('touchmove', e => {
+        if (e.touches.length) updateCursor(e.touches[0].clientX);
+      }, { passive: true });
+      svg.addEventListener('touchend', hideCursor);
     }
   </script>
 </body>
