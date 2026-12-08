@@ -140,13 +140,18 @@
       color: #334155;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 0.42rem 0.7rem;
-      font-size: 0.8rem;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.78rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s;
+      transition: all 0.15s;
     }
     .small-btn:hover { background: #e2e8f0; }
+    .small-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
 
     /* Converter */
     .converter-grid {
@@ -217,14 +222,11 @@
     /* Chart */
     .chart-box {
       width: 100%;
-      height: 260px;
+      height: 250px;
       position: relative;
-      cursor: grab;
+      cursor: crosshair;
       user-select: none;
-      touch-action: none;
-    }
-    .chart-box.dragging {
-      cursor: grabbing;
+      touch-action: pan-y;
     }
     svg { width: 100%; height: 100%; overflow: visible; }
     .chart-tooltip {
@@ -254,8 +256,83 @@
       font-size: 0.95rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+
+    /* Bottom Timeline Range Scrubber */
+    .scrubber-wrap {
+      margin-top: 0.75rem;
+      padding-left: 55px;
+      padding-right: 15px;
+      user-select: none;
+      touch-action: none;
+    }
+    @media (max-width: 600px) {
+      .scrubber-wrap {
+        padding-left: 0;
+        padding-right: 0;
+      }
+    }
+    .scrubber-track {
+      position: relative;
+      height: 44px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .scrubber-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .scrubber-mask-left,
+    .scrubber-mask-right {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(248, 250, 252, 0.75);
+      pointer-events: none;
+    }
+    .scrubber-mask-left { left: 0; }
+    .scrubber-mask-right { right: 0; }
+    .scrubber-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-top: 2px solid #2563eb;
+      border-bottom: 2px solid #2563eb;
+      background: rgba(37, 99, 235, 0.12);
+      cursor: grab;
+    }
+    .scrubber-window:active {
+      cursor: grabbing;
+    }
+    .scrubber-handle {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 12px;
+      background: #ffffff;
+      border: 2px solid #2563eb;
+      border-radius: 6px;
+      cursor: ew-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      z-index: 3;
+    }
+    .scrubber-handle::after {
+      content: "";
+      width: 4px;
+      height: 12px;
+      border-left: 1.5px solid #2563eb;
+      border-right: 1.5px solid #2563eb;
+    }
+    .scrubber-handle.left { left: -6px; }
+    .scrubber-handle.right { right: -6px; }
+
     .chart-hint {
-      margin-top: 0.65rem;
+      margin-top: 0.55rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -351,7 +428,11 @@
       <div class="panel-header">
         <h2>Historical Exchange Rate Trend</h2>
         <div class="controls-row">
-          <button type="button" id="resetZoomBtn" class="small-btn">Reset Zoom</button>
+          <button type="button" class="small-btn preset-btn" data-days="30">1M</button>
+          <button type="button" class="small-btn preset-btn" data-days="90">3M</button>
+          <button type="button" class="small-btn preset-btn" data-days="180">6M</button>
+          <button type="button" class="small-btn preset-btn" data-days="365">1Y</button>
+          <button type="button" class="small-btn preset-btn active" data-days="ALL">ALL</button>
           <select id="currencySelect">
             <option value="USD">USD (1 Unit)</option>
             <option value="EUR">EUR (1 Unit)</option>
@@ -362,9 +443,23 @@
           </select>
         </div>
       </div>
+
       <div class="chart-box" id="chartBox"></div>
+
+      <div class="scrubber-wrap">
+        <div class="scrubber-track" id="scrubberTrack">
+          <svg class="scrubber-svg" id="scrubberSvg" viewBox="0 0 1000 44" preserveAspectRatio="none"></svg>
+          <div class="scrubber-mask-left" id="scrubberMaskLeft"></div>
+          <div class="scrubber-mask-right" id="scrubberMaskRight"></div>
+          <div class="scrubber-window" id="scrubberWindow">
+            <div class="scrubber-handle left" id="scrubberLeftHandle" title="Drag to stretch/shrink start date"></div>
+            <div class="scrubber-handle right" id="scrubberRightHandle" title="Drag to stretch/shrink end date"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="chart-hint">
-        <span>Drag left/right edges to stretch or shrink window • Scroll wheel or pinch to zoom • Drag inside to pan</span>
+        <span>Drag left/right handles on the bottom bar to stretch or shrink • Drag middle bar to slide • Pinch or scroll wheel to zoom</span>
         <span id="zoomRangeLabel">Showing all dates</span>
       </div>
     </section>
@@ -444,17 +539,12 @@
 
       initConverter(dates, latestDate);
       initLogFilters(dates, earliestDate, latestDate);
+      initPresetButtons();
+      initScrubberEvents();
       setChartCurrency('USD');
 
       document.getElementById('currencySelect').addEventListener('change', e => {
         setChartCurrency(e.target.value);
-      });
-
-      document.getElementById('resetZoomBtn').addEventListener('click', () => {
-        const series = getSeriesForCurrency(selectedChartCurrency);
-        zoomStartIdx = 0;
-        zoomEndIdx = Math.max(0, series.length - 1);
-        renderChart();
       });
     }
 
@@ -554,7 +644,6 @@
 
         renderTable(filtered.slice(0, 500));
 
-        // Sync trend chart zoom window with selected From/To date range
         const series = getSeriesForCurrency(selectedChartCurrency);
         if (series.length) {
           let sIdx = 0;
@@ -580,6 +669,7 @@
           }
           zoomStartIdx = sIdx;
           zoomEndIdx = eIdx;
+          setActivePreset(null);
           renderChart();
         }
       }
@@ -621,12 +711,174 @@
         .sort((a, b) => a.date.localeCompare(b.date));
     }
 
+    function setActivePreset(daysAttr) {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', daysAttr !== null && btn.dataset.days === daysAttr);
+      });
+    }
+
+    function initPresetButtons() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const daysAttr = btn.dataset.days;
+          const series = getSeriesForCurrency(selectedChartCurrency);
+          if (!series.length) return;
+
+          if (daysAttr === 'ALL') {
+            zoomStartIdx = 0;
+            zoomEndIdx = series.length - 1;
+          } else {
+            const days = parseInt(daysAttr, 10);
+            const latestDateObj = new Date(series[series.length - 1].date + 'T00:00:00');
+            const cutoffObj = new Date(latestDateObj);
+            cutoffObj.setDate(cutoffObj.getDate() - days);
+            const cutoffStr = cutoffObj.toISOString().slice(0, 10);
+
+            const foundIdx = series.findIndex(pt => pt.date >= cutoffStr);
+            zoomStartIdx = foundIdx === -1 ? 0 : Math.min(foundIdx, Math.max(0, series.length - 5));
+            zoomEndIdx = series.length - 1;
+          }
+
+          setActivePreset(daysAttr);
+          renderChart();
+        });
+      });
+    }
+
     function setChartCurrency(currency) {
       selectedChartCurrency = currency;
       const series = getSeriesForCurrency(currency);
       zoomStartIdx = 0;
       zoomEndIdx = Math.max(0, series.length - 1);
+      setActivePreset('ALL');
       renderChart();
+    }
+
+    function initScrubberEvents() {
+      const track = document.getElementById('scrubberTrack');
+      const win = document.getElementById('scrubberWindow');
+      const leftH = document.getElementById('scrubberLeftHandle');
+      const rightH = document.getElementById('scrubberRightHandle');
+
+      let mode = null; // 'left' | 'right' | 'move' | null
+      let startX = 0;
+      let snapStartIdx = 0;
+      let snapEndIdx = 0;
+
+      function getTrackWidth() {
+        return track.getBoundingClientRect().width || 1;
+      }
+
+      function onStart(clientX, newMode) {
+        const series = getSeriesForCurrency(selectedChartCurrency);
+        if (series.length < 2) return;
+        mode = newMode;
+        startX = clientX;
+        snapStartIdx = zoomStartIdx;
+        snapEndIdx = zoomEndIdx;
+        setActivePreset(null);
+      }
+
+      leftH.addEventListener('mousedown', e => { e.stopPropagation(); onStart(e.clientX, 'left'); });
+      rightH.addEventListener('mousedown', e => { e.stopPropagation(); onStart(e.clientX, 'right'); });
+      win.addEventListener('mousedown', e => {
+        if (e.target === leftH || e.target === rightH) return;
+        e.stopPropagation();
+        onStart(e.clientX, 'move');
+      });
+
+      leftH.addEventListener('touchstart', e => {
+        if (e.touches.length) { e.stopPropagation(); onStart(e.touches[0].clientX, 'left'); }
+      }, { passive: true });
+      rightH.addEventListener('touchstart', e => {
+        if (e.touches.length) { e.stopPropagation(); onStart(e.touches[0].clientX, 'right'); }
+      }, { passive: true });
+      win.addEventListener('touchstart', e => {
+        if (e.target === leftH || e.target === rightH) return;
+        if (e.touches.length) { e.stopPropagation(); onStart(e.touches[0].clientX, 'move'); }
+      }, { passive: true });
+
+      function onMove(clientX) {
+        if (!mode) return;
+        const series = getSeriesForCurrency(selectedChartCurrency);
+        const total = series.length;
+        if (total < 2) return;
+
+        const minSpan = Math.min(5, total);
+        const deltaIdx = Math.round(((clientX - startX) / getTrackWidth()) * (total - 1));
+
+        if (mode === 'left') {
+          zoomStartIdx = Math.max(0, Math.min(snapEndIdx - minSpan + 1, snapStartIdx + deltaIdx));
+          renderChart();
+        } else if (mode === 'right') {
+          zoomEndIdx = Math.min(total - 1, Math.max(snapStartIdx + minSpan - 1, snapEndIdx + deltaIdx));
+          renderChart();
+        } else if (mode === 'move') {
+          const span = snapEndIdx - snapStartIdx;
+          let nextStart = snapStartIdx + deltaIdx;
+          let nextEnd = snapEndIdx + deltaIdx;
+          if (nextStart < 0) {
+            nextStart = 0;
+            nextEnd = span;
+          }
+          if (nextEnd > total - 1) {
+            nextEnd = total - 1;
+            nextStart = Math.max(0, nextEnd - span);
+          }
+          zoomStartIdx = nextStart;
+          zoomEndIdx = nextEnd;
+          renderChart();
+        }
+      }
+
+      window.addEventListener('mousemove', e => onMove(e.clientX));
+      window.addEventListener('touchmove', e => {
+        if (mode && e.touches.length) onMove(e.touches[0].clientX);
+      }, { passive: true });
+
+      function onEnd() {
+        mode = null;
+      }
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchend', onEnd);
+    }
+
+    function updateScrubberUI(fullData) {
+      const total = fullData.length;
+      const denom = Math.max(1, total - 1);
+      const leftPct = (zoomStartIdx / denom) * 100;
+      const rightPct = (zoomEndIdx / denom) * 100;
+      const widthPct = Math.max(2, rightPct - leftPct);
+
+      const win = document.getElementById('scrubberWindow');
+      const maskLeft = document.getElementById('scrubberMaskLeft');
+      const maskRight = document.getElementById('scrubberMaskRight');
+
+      win.style.left = `${leftPct}%`;
+      win.style.width = `${widthPct}%`;
+
+      maskLeft.style.width = `${leftPct}%`;
+      maskRight.style.width = `${Math.max(0, 100 - (leftPct + widthPct))}%`;
+
+      const scrubSvg = document.getElementById('scrubberSvg');
+      const w = 1000, h = 44, pad = 4;
+      const rates = fullData.map(d => d.rate);
+      const min = Math.min(...rates), max = Math.max(...rates);
+      const range = max - min || 1;
+
+      const pts = fullData.map((d, i) => {
+        const x = (i / denom) * w;
+        const y = pad + (1 - (d.rate - min) / range) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      const linePts = pts.join(' ');
+      const areaPts = `0,${h} ${linePts} ${w},${h}`;
+
+      scrubSvg.innerHTML = `
+        <polygon points="${areaPts}" fill="#93c5fd" fill-opacity="0.45" />
+        <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="${linePts}" />
+      `;
     }
 
     function renderChart() {
@@ -637,8 +889,10 @@
       zoomStartIdx = Math.max(0, Math.min(zoomStartIdx, fullData.length - minSpan));
       zoomEndIdx = Math.max(zoomStartIdx + minSpan - 1, Math.min(fullData.length - 1, zoomEndIdx));
 
+      updateScrubberUI(fullData);
+
       const data = fullData.slice(zoomStartIdx, zoomEndIdx + 1);
-      const w = 1000, h = 240, padL = 55, padR = 15, padT = 15, padB = 30;
+      const w = 1000, h = 230, padL = 55, padR = 15, padT = 15, padB = 30;
       const rates = data.map(d => d.rate);
       const min = Math.min(...rates), max = Math.max(...rates);
       const range = max - min || 1;
@@ -679,9 +933,6 @@
           <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${points}" />
           <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" style="display:none;" />
           <circle id="hoverDot" cx="0" cy="0" r="5" fill="#4f46e5" stroke="#ffffff" stroke-width="2" style="display:none;" />
-          <!-- Left and Right Stretch Handles -->
-          <rect id="leftHandle" x="${padL - 5}" y="${padT}" width="10" height="${h - padT - padB}" fill="#4f46e5" fill-opacity="0.08" stroke="#4f46e5" stroke-width="1" rx="3" style="cursor:ew-resize;" />
-          <rect id="rightHandle" x="${w - padR - 5}" y="${padT}" width="10" height="${h - padT - padB}" fill="#4f46e5" fill-opacity="0.08" stroke="#4f46e5" stroke-width="1" rx="3" style="cursor:ew-resize;" />
         </svg>
       `;
 
@@ -691,15 +942,10 @@
       const tooltip = document.getElementById('chartTooltip');
       const ttDate = document.getElementById('ttDate');
       const ttRate = document.getElementById('ttRate');
-      const leftHandle = document.getElementById('leftHandle');
-      const rightHandle = document.getElementById('rightHandle');
 
-      let dragMode = null; // 'left-stretch' | 'right-stretch' | 'pan' | null
-      let dragStartX = 0;
-      let startIdxSnapshot = zoomStartIdx;
-      let endIdxSnapshot = zoomEndIdx;
       let pinchStartDist = null;
       let pinchStartSpan = null;
+      let startIdxSnapshot = zoomStartIdx;
       let pinchCenterRatio = 0.5;
 
       function clientXToSvgX(clientX) {
@@ -749,83 +995,14 @@
         if (newStart !== zoomStartIdx || newEnd !== zoomEndIdx) {
           zoomStartIdx = newStart;
           zoomEndIdx = newEnd;
+          setActivePreset(null);
           renderChart();
         }
       }
 
-      // Left / right edge handle drag to widen or shrink window
-      leftHandle.addEventListener('mousedown', e => {
-        e.stopPropagation();
-        dragMode = 'left-stretch';
-        dragStartX = clientXToSvgX(e.clientX);
-        startIdxSnapshot = zoomStartIdx;
-        endIdxSnapshot = zoomEndIdx;
-        chartBox.classList.add('dragging');
-      });
-
-      rightHandle.addEventListener('mousedown', e => {
-        e.stopPropagation();
-        dragMode = 'right-stretch';
-        dragStartX = clientXToSvgX(e.clientX);
-        startIdxSnapshot = zoomStartIdx;
-        endIdxSnapshot = zoomEndIdx;
-        chartBox.classList.add('dragging');
-      });
-
-      // Pan inside chart when dragging
-      svg.addEventListener('mousedown', e => {
-        if (e.target === leftHandle || e.target === rightHandle) return;
-        dragMode = 'pan';
-        dragStartX = clientXToSvgX(e.clientX);
-        startIdxSnapshot = zoomStartIdx;
-        endIdxSnapshot = zoomEndIdx;
-        chartBox.classList.add('dragging');
-      });
-
-      window.addEventListener('mousemove', e => {
-        if (!dragMode) return;
-        const currentX = clientXToSvgX(e.clientX);
-        const plotWidth = w - padL - padR || 1;
-        const deltaIndex = Math.round(((currentX - dragStartX) / plotWidth) * (fullData.length - 1));
-        const minSpan = Math.min(5, fullData.length);
-
-        if (dragMode === 'left-stretch') {
-          zoomStartIdx = Math.max(0, Math.min(endIdxSnapshot - minSpan + 1, startIdxSnapshot + deltaIndex));
-          renderChart();
-        } else if (dragMode === 'right-stretch') {
-          zoomEndIdx = Math.min(fullData.length - 1, Math.max(startIdxSnapshot + minSpan - 1, endIdxSnapshot + deltaIndex));
-          renderChart();
-        } else if (dragMode === 'pan') {
-          const span = endIdxSnapshot - startIdxSnapshot;
-          let nextStart = startIdxSnapshot - deltaIndex;
-          let nextEnd = endIdxSnapshot - deltaIndex;
-          if (nextStart < 0) {
-            nextStart = 0;
-            nextEnd = span;
-          }
-          if (nextEnd > fullData.length - 1) {
-            nextEnd = fullData.length - 1;
-            nextStart = Math.max(0, nextEnd - span);
-          }
-          zoomStartIdx = nextStart;
-          zoomEndIdx = nextEnd;
-          renderChart();
-        }
-      });
-
-      window.addEventListener('mouseup', () => {
-        if (dragMode) {
-          dragMode = null;
-          chartBox.classList.remove('dragging');
-        }
-      });
-
-      svg.addEventListener('mousemove', e => {
-        if (!dragMode) updateHover(e.clientX);
-      });
+      svg.addEventListener('mousemove', e => updateHover(e.clientX));
       svg.addEventListener('mouseleave', hideHover);
 
-      // Mouse wheel zoom
       svg.addEventListener('wheel', e => {
         e.preventDefault();
         const svgX = clientXToSvgX(e.clientX);
@@ -834,7 +1011,6 @@
         zoomAround(factor, ratio);
       }, { passive: false });
 
-      // Touch support: single-finger hover/pan, two-finger pinch stretch/shrink
       svg.addEventListener('touchstart', e => {
         if (e.touches.length === 2) {
           const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -847,10 +1023,6 @@
           pinchCenterRatio = Math.max(0, Math.min(1, (svgX - padL) / (w - padL - padR || 1)));
         } else if (e.touches.length === 1) {
           updateHover(e.touches[0].clientX);
-          dragMode = 'pan';
-          dragStartX = clientXToSvgX(e.touches[0].clientX);
-          startIdxSnapshot = zoomStartIdx;
-          endIdxSnapshot = zoomEndIdx;
         }
       }, { passive: true });
 
@@ -865,34 +1037,15 @@
           const delta = pinchStartSpan - newSpan;
           zoomStartIdx = Math.max(0, Math.min(fullData.length - newSpan, Math.round(startIdxSnapshot + delta * pinchCenterRatio)));
           zoomEndIdx = zoomStartIdx + newSpan - 1;
+          setActivePreset(null);
           renderChart();
         } else if (e.touches.length === 1) {
           updateHover(e.touches[0].clientX);
-          if (dragMode === 'pan') {
-            const currentX = clientXToSvgX(e.touches[0].clientX);
-            const plotWidth = w - padL - padR || 1;
-            const deltaIndex = Math.round(((currentX - dragStartX) / plotWidth) * (fullData.length - 1));
-            const span = endIdxSnapshot - startIdxSnapshot;
-            let nextStart = startIdxSnapshot - deltaIndex;
-            let nextEnd = endIdxSnapshot - deltaIndex;
-            if (nextStart < 0) {
-              nextStart = 0;
-              nextEnd = span;
-            }
-            if (nextEnd > fullData.length - 1) {
-              nextEnd = fullData.length - 1;
-              nextStart = Math.max(0, nextEnd - span);
-            }
-            zoomStartIdx = nextStart;
-            zoomEndIdx = nextEnd;
-            renderChart();
-          }
         }
       }, { passive: true });
 
       svg.addEventListener('touchend', () => {
         pinchStartDist = null;
-        dragMode = null;
         hideHover();
       });
     }
