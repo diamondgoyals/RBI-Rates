@@ -4,7 +4,8 @@ from datetime import datetime
 import pandas as pd
 from playwright.sync_api import sync_playwright
 
-RBI_ARCHIVE_URL = "https://rbi.org.in"
+RBI_HOME_URL = "https://www.rbi.org.in/"
+RBI_ARCHIVE_URL = "https://www.rbi.org.in/scripts/referenceratearchive.aspx"
 
 # Always save the CSV inside the exact same folder as this script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -21,9 +22,8 @@ CURRENCY_UNITS = {
 }
 
 def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
-    print(f"Opening {RBI_ARCHIVE_URL}...")
+    print("Initializing RBI session...")
     with sync_playwright() as p:
-        # Stealth launch options so RBI does not block or redirect headless Linux Chrome
         browser = p.chromium.launch(
             headless=True,
             args=["--disable-blink-features=AutomationControlled"]
@@ -33,21 +33,22 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
             viewport={"width": 1920, "height": 1080}
         )
         page = context.new_page()
-        page.goto(RBI_ARCHIVE_URL, wait_until="networkidle", timeout=60000)
+
+        # Step 1: Load homepage first to clear the welcome popup and establish session cookies
+        page.goto(RBI_HOME_URL, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(3000)
 
-        # Handle RBI's welcome language popup if shown, then reload the exact archive link
         english_btn = page.locator("input[value='English'], button:has-text('English'), a:has-text('English')").first
         if english_btn.is_visible():
             print("Selecting 'English' on welcome popup...")
             english_btn.click()
+            page.wait_for_load_state("domcontentloaded")
             page.wait_for_timeout(3000)
 
-        if "referenceratearchive" not in page.url.lower():
-            print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
-            page.goto(RBI_ARCHIVE_URL, wait_until="networkidle", timeout=60000)
-            page.wait_for_timeout(3000)
-
+        # Step 2: Now navigate directly to the Reference Rate Archive page
+        print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
+        page.goto(RBI_ARCHIVE_URL, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(3000)
         print(f"Current URL: {page.url}")
 
         # Ensure the 'All' checkbox is checked
