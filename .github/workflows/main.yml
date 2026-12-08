@@ -2,9 +2,15 @@ name: Auto Update RBI Rates
 
 on:
   schedule:
-    # Runs Monday-Friday at 12:00 PM UTC (5:30 PM IST)
-    - cron: '0 12 * * 1-5'
+    # Runs Monday-Friday at 1:00 PM, 1:30 PM, 2:00 PM, 2:30 PM, 3:00 PM,
+    # 3:30 PM, 4:00 PM, 4:30 PM, 5:00 PM, and 5:30 PM IST (UTC +5:30)
+    - cron: '30 7-11 * * 1-5'   # 1:00 PM, 2:00 PM, 3:00 PM, 4:00 PM, 5:00 PM IST
+    - cron: '0 8-12 * * 1-5'    # 1:30 PM, 2:30 PM, 3:30 PM, 4:30 PM, 5:30 PM IST
   workflow_dispatch: # Allows manual testing anytime
+
+concurrency:
+  group: rbi-rates-update
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -32,7 +38,7 @@ jobs:
       - name: Commit and push updated CSV
         run: |
           git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@https://github.com"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add rbi_forex_reference_rates_long.csv
           git commit -m "Auto-update RBI forex rates" || exit 0
           git push
