@@ -81,7 +81,7 @@ jobs:
           )
           merged["unit"] = merged["unit"].astype(int)
           merged.to_csv(main_path, index=False)
-          print(f"Merged {len(merged)} total rows ({merged[\"date\"].min()} to {merged[\"date\"].max()}).")
+          print(f"Merged {len(merged)} total rows ({merged[\"date\"].min() if False else merged[\"date\"].min()} to {merged[\"date\"].max()})")
           '
 
       - name: Run RBI scraper script
