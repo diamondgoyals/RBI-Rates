@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RBI Forex Reference Rates</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://jsdelivr.net"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- Header -->
+  <header class="bg-indigo-950 text-white py-6 shadow-md">
+    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">RBI Forex Reference Rates</h1>
+        <p class="text-indigo-200 text-sm mt-1" id="lastUpdated">Loading latest rates...</p>
+      </div>
+      <a href="https://githubusercontent.com" 
+         download="rbi_forex_reference_rates.csv"
+         class="bg-emerald-500 hover:bg-emerald-600 text-white font-medium px-4 py-2 rounded-lg text-sm transition shadow">
+        Download Raw CSV
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
+    
+    <!-- Latest Rate Cards -->
+    <section>
+      <h2 class="text-lg font-semibold text-slate-700 mb-3">Latest Reference Rates (in INR)</h2>
+      <div id="cardsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"></div>
+    </section>
+
+    <!-- Historical Trend Chart -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+        <h2 class="text-lg font-semibold text-slate-700">Historical Exchange Rate Trend</h2>
+        <select id="currencySelect" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="USD">USD (1 Unit)</option>
+          <option value="EUR">EUR (1 Unit)</option>
+          <option value="GBP">GBP (1 Unit)</option>
+          <option value="JPY">JPY (100 Units)</option>
+          <option value="AED">AED (1 Unit)</option>
+          <option value="IDR">IDR (10,000 Units)</option>
+        </select>
+      </div>
+      <div class="h-72 w-full">
+        <canvas id="rateChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Searchable Data Table -->
+    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
+        <h2 class="text-lg font-semibold text-slate-700">Historical Data Log</h2>
+        <div class="flex gap-2 w-full sm:w-auto">
+          <input type="text" id="searchInput" placeholder="Filter by date (e.g. 2026-12) or currency..." 
+                 class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+      <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-lg">
+        <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600 sticky top-0">
+            <tr>
+              <th class="px-4 py-3 font-semibold">Date</th>
+              <th class="px-4 py-3 font-semibold">Currency</th>
+              <th class="px-4 py-3 font-semibold">Rate (₹)</th>
+              <th class="px-4 py-3 font-semibold">Unit</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const CSV_URL = 'https://githubusercontent.com';
+    let allData = [];
+    let chartInstance = null;
+
+    Papa.parse(CSV_URL, {
+      download: true,
+      header: true,
+      skipEmptyLines: true,
+      complete: function(results) {
+        allData = results.data.map(row => ({
+          date: row.date,
+          currency: row.currency,
+          rate: parseFloat(row.rate),
+          unit: row.unit
+        }));
+        initDashboard();
+      }
+    });
+
+    function initDashboard() {
+      const dates = [...new Set(allData.map(d => d.date))].sort();
+      const latestDate = dates[dates.length - 1];
+      document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Auto-synced from GitHub`;
+
+      // Render Latest Cards
+      const latestRows = allData.filter(d => d.date === latestDate);
+      const cardsGrid = document.getElementById('cardsGrid');
+      cardsGrid.innerHTML = latestRows.map(item => `
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+          <div class="text-xs font-bold text-indigo-600 uppercase">${item.currency} <span class="text-slate-400 font-normal">(${item.unit})</span></div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">₹${item.rate.toFixed(4)}</div>
+        </div>
+      `).join('');
+
+      // Render Table (Newest First)
+      renderTable([...allData].reverse().slice(0, 200));
+
+      // Render Initial Chart
+      updateChart('USD');
+
+      // Event Listeners
+      document.getElementById('currencySelect').addEventListener('change', (e) => updateChart(e.target.value));
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = [...allData].reverse().filter(d => 
+          d.date.toLowerCase().includes(q) || d.currency.toLowerCase().includes(q)
+        );
+        renderTable(filtered.slice(0, 200));
+      });
+    }
+
+    function renderTable(rows) {
+      document.getElementById('tableBody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-medium text-slate-700">${r.date}</td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded font-semibold text-xs">${r.currency}</span></td>
+          <td class="px-4 py-2.5 font-mono text-slate-900">₹${r.rate.toFixed(4)}</td>
+          <td class="px-4 py-2.5 text-slate-500">${r.unit}</td>
+        </tr>
+      `).join('');
+    }
+
+    function updateChart(currency) {
+      const filtered = allData.filter(d => d.currency === currency);
+      const ctx = document.getElementById('rateChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: filtered.map(d => d.date),
+          datasets: [{
+            label: `${currency} to INR`,
+            data: filtered.map(d => d.rate),
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
+            y: { ticks: { callback: val => '₹' + val } }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
