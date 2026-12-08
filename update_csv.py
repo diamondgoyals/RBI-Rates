@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 RBI_HOME_URL = "https://www.rbi.org.in/"
 RBI_ARCHIVE_URL = "https://www.rbi.org.in/scripts/referenceratearchive.aspx"
 
+# Always save the CSV inside the exact same folder as this script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILENAME = os.path.join(SCRIPT_DIR, "rbi_forex_reference_rates_long.csv")
 DEFAULT_START_DATE = "01/04/2020"
@@ -19,6 +20,7 @@ CURRENCY_UNITS = {
     "AED": 1,
     "JPY": 100,
     "IDR": 10000,
+    "RUB": 1,
 }
 
 
@@ -35,6 +37,7 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
         )
         page = context.new_page()
 
+        # Step 1: Load homepage first to clear the welcome popup and establish session cookies
         page.goto(RBI_HOME_URL, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(3000)
 
@@ -47,16 +50,19 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
             page.wait_for_load_state("domcontentloaded")
             page.wait_for_timeout(3000)
 
+        # Step 2: Navigate directly to the Reference Rate Archive page
         print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
         page.goto(RBI_ARCHIVE_URL, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(3000)
         print(f"Current URL: {page.url}")
 
+        # Ensure the 'All' checkbox is checked
         all_checkbox = page.locator("input[type='checkbox']:visible").first
         if all_checkbox.is_visible() and not all_checkbox.is_checked():
             all_checkbox.check()
             page.wait_for_timeout(500)
 
+        # Find the visible From Date and To Date boxes
         visible_inputs = page.locator("input[type='text']:visible")
         count = visible_inputs.count()
         if count < 2:
@@ -77,9 +83,11 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
             to_date,
         )
 
+        # Click the 'GO' button
         go_btn = page.get_by_text("GO", exact=True).locator("visible=true").first
         go_btn.click()
 
+        # Wait for the table if rates exist; safely continue if it's a holiday/weekend
         try:
             page.wait_for_selector("table td", timeout=20000)
             page.wait_for_timeout(2000)
@@ -148,27 +156,34 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
     return df
 
 
+def normalize_date_series(series: pd.Series) -> pd.Series:
+    s = series.astype(str).str.strip()
+    iso_mask = s.str.match(r"^\d{4}-\d{2}-\d{2}$")
+    out = pd.Series(pd.NA, index=series.index, dtype="object")
+    out[iso_mask] = s[iso_mask]
+    if (~iso_mask).any():
+        parsed_other = pd.to_datetime(
+            s[~iso_mask], format="mixed", dayfirst=True, errors="coerce"
+        )
+        out.loc[~iso_mask] = parsed_other.dt.strftime("%Y-%m-%d")
+    return out
+
+
 if __name__ == "__main__":
     ist_now = datetime.now(ZoneInfo("Asia/Kolkata"))
     today_dt = ist_now.date()
+    today_iso = today_dt.strftime("%Y-%m-%d")
     today_str = today_dt.strftime("%d/%m/%Y")
 
     if os.path.exists(CSV_FILENAME):
         base_df = pd.read_csv(CSV_FILENAME)
-        parsed_dates = pd.to_datetime(
-            base_df["date"], format="mixed", dayfirst=True, errors="coerce"
-        )
-        base_df = base_df[parsed_dates.notna()].copy()
-        parsed_dates = parsed_dates[parsed_dates.notna()]
-        base_df["date"] = parsed_dates.dt.strftime("%Y-%m-%d")
+        base_df["date"] = normalize_date_series(base_df["date"])
+        base_df = base_df[base_df["date"].notna()].copy()
 
-        # Ignore any future/invalid dates beyond today (IST)
-        valid_past_dates = [d for d in base_df["date"] if d <= today_dt.strftime("%Y-%m-%d")]
+        valid_past_dates = sorted(d for d in base_df["date"].unique() if d <= today_iso)
         if valid_past_dates:
-            max_existing_date = max(valid_past_dates)
+            max_existing_date = valid_past_dates[-1]
             start_dt = datetime.strptime(max_existing_date, "%Y-%m-%d").date()
-            if start_dt > today_dt:
-                start_dt = today_dt
             start_date = start_dt.strftime("%d/%m/%Y")
         else:
             max_existing_date = None
@@ -178,6 +193,7 @@ if __name__ == "__main__":
         max_existing_date = None
         start_date = DEFAULT_START_DATE
 
+    print(f"Existing max date in CSV: {max_existing_date}")
     df_new = fetch_rbi_reference_rates(from_date=start_date, to_date=today_str)
 
     if df_new.empty:
@@ -191,9 +207,11 @@ if __name__ == "__main__":
         if truly_new.empty:
             print(f"No new dates after {max_existing_date}. CSV already up to date.")
         else:
-            print(f"\nFetched {len(truly_new)} new rows (from {truly_new['date'].min()} to {truly_new['date'].max()}).")
-            print("Latest 6 entries:")
-            print(truly_new.tail(6).to_string(index=False))
+            print(
+                f"\nFetched {len(truly_new)} new rows "
+                f"(from {truly_new['date'].min()} to {truly_new['date'].max()})."
+            )
+            print(truly_new.to_string(index=False))
 
             combined_df = (
                 pd.concat([base_df, truly_new])
