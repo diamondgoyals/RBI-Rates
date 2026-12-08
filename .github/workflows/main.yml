@@ -4,8 +4,8 @@ on:
   schedule:
     # Runs Monday-Friday at 1:00 PM, 1:30 PM, 2:00 PM, 2:30 PM, 3:00 PM,
     # 3:30 PM, 4:00 PM, 4:30 PM, 5:00 PM, and 5:30 PM IST (UTC +5:30)
-    - cron: '30 7-11 * * 1-5'   # 1:00 PM, 2:00 PM, 3:00 PM, 4:00 PM, 5:00 PM IST
-    - cron: '0 8-12 * * 1-5'    # 1:30 PM, 2:30 PM, 3:30 PM, 4:30 PM, 5:30 PM IST
+    - cron: '30 7-11 * * 1-5'
+    - cron: '0 8-12 * * 1-5'
   workflow_dispatch: # Allows manual testing anytime
 
 concurrency:
