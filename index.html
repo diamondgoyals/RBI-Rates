@@ -40,6 +40,31 @@
       flex-wrap: wrap;
       gap: 1rem;
     }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .author-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 0.4rem 0.85rem 0.4rem 0.45rem;
+      border-radius: 999px;
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .author-badge img {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #a5b4fc;
+    }
     h1 { font-size: 1.5rem; font-weight: 700; }
     .subtitle { color: #c7d2fe; font-size: 0.875rem; margin-top: 0.25rem; }
     .btn {
@@ -135,9 +160,15 @@
         <h1>RBI Forex Reference Rates</h1>
         <p class="subtitle" id="lastUpdated">Fetching rates...</p>
       </div>
-      <a href="rbi_forex_reference_rates_long.csv" download="rbi_forex_reference_rates.csv" class="btn">
-        Download Raw CSV
-      </a>
+      <div class="header-actions">
+        <div class="author-badge">
+          <img src="diamond-goyal.jpg" alt="Adv. Diamond Goyal" />
+          <span>Managed by <strong>Adv. Diamond Goyal</strong></span>
+        </div>
+        <a href="rbi_forex_reference_rates_long.csv" download="rbi_forex_reference_rates.csv" class="btn">
+          Download Raw CSV
+        </a>
+      </div>
     </div>
   </header>
 
