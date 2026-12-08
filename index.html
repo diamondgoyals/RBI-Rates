@@ -238,7 +238,7 @@
     function initDashboard() {
       const dates = [...new Set(allData.map(d => d.date))].sort();
       const latestDate = dates[dates.length - 1];
-      document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Auto-synced from GitHub`;
+      document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Built for accuracy. Ready for action.`;
 
       const latestRows = allData.filter(d => d.date === latestDate);
       document.getElementById('cardsGrid').innerHTML = latestRows.map(item => `
