@@ -4,40 +4,153 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RBI Forex Reference Rates</title>
-  <script src="https://tailwindcss.com"></script>
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://jsdelivr.net"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+  <style>
+    :root {
+      --primary: #1e1b4b;
+      --accent: #4f46e5;
+      --green: #10b981;
+      --green-hover: #059669;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1.5rem 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .header-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .subtitle { color: #c7d2fe; font-size: 0.875rem; margin-top: 0.25rem; }
+    .btn {
+      background: var(--green);
+      color: #fff;
+      text-decoration: none;
+      padding: 0.6rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--green-hover); }
+    main { padding: 2rem 1rem; display: flex; flex-direction: column; gap: 1.75rem; }
+    h2 { font-size: 1.1rem; font-weight: 600; color: #334155; margin-bottom: 0.75rem; }
+    
+    /* Cards */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card-label { font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+    .card-unit { color: var(--muted); font-weight: 400; }
+    .card-val { font-size: 1.5rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem; }
 
-  <!-- Header -->
-  <header class="bg-indigo-950 text-white py-6 shadow-md">
-    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+    /* Panels */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .panel-header h2 { margin-bottom: 0; }
+    select, input {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    input { width: 260px; max-width: 100%; }
+
+    /* Chart */
+    .chart-box { width: 100%; height: 260px; position: relative; }
+    svg { width: 100%; height: 100%; overflow: visible; }
+
+    /* Table */
+    .table-wrap {
+      max-height: 380px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
+    thead { background: #f1f5f9; position: sticky; top: 0; }
+    th, td { padding: 0.65rem 1rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; color: #475569; }
+    tr:hover { background: #f8fafc; }
+    .badge {
+      background: #eef2ff;
+      color: var(--accent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container header-flex">
       <div>
-        <h1 class="text-2xl font-bold tracking-tight">RBI Forex Reference Rates</h1>
-        <p class="text-indigo-200 text-sm mt-1" id="lastUpdated">Loading latest rates...</p>
+        <h1>RBI Forex Reference Rates</h1>
+        <p class="subtitle" id="lastUpdated">Fetching rates...</p>
       </div>
-      <a href="https://githubusercontent.com" 
-         download="rbi_forex_reference_rates.csv"
-         class="bg-emerald-500 hover:bg-emerald-600 text-white font-medium px-4 py-2 rounded-lg text-sm transition shadow">
+      <a href="rbi_forex_reference_rates_long.csv" download="rbi_forex_reference_rates.csv" class="btn">
         Download Raw CSV
       </a>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-8 space-y-8">
-    
-    <!-- Latest Rate Cards -->
+  <main class="container">
     <section>
-      <h2 class="text-lg font-semibold text-slate-700 mb-3">Latest Reference Rates (in INR)</h2>
-      <div id="cardsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4"></div>
+      <h2>Latest Reference Rates (in INR)</h2>
+      <div id="cardsGrid" class="cards-grid"></div>
     </section>
 
-    <!-- Historical Trend Chart -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
-        <h2 class="text-lg font-semibold text-slate-700">Historical Exchange Rate Trend</h2>
-        <select id="currencySelect" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Historical Exchange Rate Trend</h2>
+        <select id="currencySelect">
           <option value="USD">USD (1 Unit)</option>
           <option value="EUR">EUR (1 Unit)</option>
           <option value="GBP">GBP (1 Unit)</option>
@@ -46,83 +159,71 @@
           <option value="IDR">IDR (10,000 Units)</option>
         </select>
       </div>
-      <div class="h-72 w-full">
-        <canvas id="rateChart"></canvas>
-      </div>
+      <div class="chart-box" id="chartBox"></div>
     </section>
 
-    <!-- Searchable Data Table -->
-    <section class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3">
-        <h2 class="text-lg font-semibold text-slate-700">Historical Data Log</h2>
-        <div class="flex gap-2 w-full sm:w-auto">
-          <input type="text" id="searchInput" placeholder="Filter by date (e.g. 2026-12) or currency..." 
-                 class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Historical Data Log</h2>
+        <input type="text" id="searchInput" placeholder="Filter by date (2026-12) or currency..." />
       </div>
-      <div class="overflow-x-auto max-h-96 overflow-y-auto border border-slate-200 rounded-lg">
-        <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
-          <thead class="bg-slate-100 text-slate-600 sticky top-0">
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <th class="px-4 py-3 font-semibold">Date</th>
-              <th class="px-4 py-3 font-semibold">Currency</th>
-              <th class="px-4 py-3 font-semibold">Rate (₹)</th>
-              <th class="px-4 py-3 font-semibold">Unit</th>
+              <th>Date</th>
+              <th>Currency</th>
+              <th>Rate (₹)</th>
+              <th>Unit</th>
             </tr>
           </thead>
-          <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          <tbody id="tableBody"></tbody>
         </table>
       </div>
     </section>
-
   </main>
 
   <script>
-    const CSV_URL = 'https://githubusercontent.com';
     let allData = [];
-    let chartInstance = null;
 
-    Papa.parse(CSV_URL, {
-      download: true,
-      header: true,
-      skipEmptyLines: true,
-      complete: function(results) {
-        allData = results.data.map(row => ({
-          date: row.date,
-          currency: row.currency,
-          rate: parseFloat(row.rate),
-          unit: row.unit
-        }));
+    // Fetch CSV directly from the same GitHub Pages folder
+    fetch('rbi_forex_reference_rates_long.csv')
+      .then(res => {
+        if (!res.ok) throw new Error('Network error');
+        return res.text();
+      })
+      .then(text => {
+        const lines = text.trim().split(/\r?\n/);
+        allData = lines.slice(1).map(line => {
+          const [date, currency, rate, unit] = line.split(',');
+          return { date, currency, rate: parseFloat(rate), unit };
+        }).filter(d => d.date && !isNaN(d.rate));
         initDashboard();
-      }
-    });
+      })
+      .catch(err => {
+        document.getElementById('lastUpdated').textContent = 'Error loading CSV data.';
+      });
 
     function initDashboard() {
       const dates = [...new Set(allData.map(d => d.date))].sort();
       const latestDate = dates[dates.length - 1];
       document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Auto-synced from GitHub`;
 
-      // Render Latest Cards
       const latestRows = allData.filter(d => d.date === latestDate);
-      const cardsGrid = document.getElementById('cardsGrid');
-      cardsGrid.innerHTML = latestRows.map(item => `
-        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
-          <div class="text-xs font-bold text-indigo-600 uppercase">${item.currency} <span class="text-slate-400 font-normal">(${item.unit})</span></div>
-          <div class="text-2xl font-bold text-slate-900 mt-1">₹${item.rate.toFixed(4)}</div>
+      document.getElementById('cardsGrid').innerHTML = latestRows.map(item => `
+        <div class="card">
+          <div class="card-label">${item.currency} <span class="card-unit">(${item.unit})</span></div>
+          <div class="card-val">₹${item.rate.toFixed(4)}</div>
         </div>
       `).join('');
 
-      // Render Table (Newest First)
       renderTable([...allData].reverse().slice(0, 200));
+      drawChart('USD');
 
-      // Render Initial Chart
-      updateChart('USD');
-
-      // Event Listeners
-      document.getElementById('currencySelect').addEventListener('change', (e) => updateChart(e.target.value));
-      document.getElementById('searchInput').addEventListener('input', (e) => {
+      document.getElementById('currencySelect').addEventListener('change', e => drawChart(e.target.value));
+      document.getElementById('searchInput').addEventListener('input', e => {
         const q = e.target.value.toLowerCase();
-        const filtered = [...allData].reverse().filter(d => 
+        const filtered = [...allData].reverse().filter(d =>
           d.date.toLowerCase().includes(q) || d.currency.toLowerCase().includes(q)
         );
         renderTable(filtered.slice(0, 200));
@@ -131,46 +232,45 @@
 
     function renderTable(rows) {
       document.getElementById('tableBody').innerHTML = rows.map(r => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-2.5 font-medium text-slate-700">${r.date}</td>
-          <td class="px-4 py-2.5"><span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded font-semibold text-xs">${r.currency}</span></td>
-          <td class="px-4 py-2.5 font-mono text-slate-900">₹${r.rate.toFixed(4)}</td>
-          <td class="px-4 py-2.5 text-slate-500">${r.unit}</td>
+        <tr>
+          <td><strong>${r.date}</strong></td>
+          <td><span class="badge">${r.currency}</span></td>
+          <td class="mono">₹${r.rate.toFixed(4)}</td>
+          <td style="color:#64748b">${r.unit}</td>
         </tr>
       `).join('');
     }
 
-    function updateChart(currency) {
-      const filtered = allData.filter(d => d.currency === currency);
-      const ctx = document.getElementById('rateChart').getContext('2d');
-      if (chartInstance) chartInstance.destroy();
+    function drawChart(currency) {
+      const data = allData.filter(d => d.currency === currency);
+      if (!data.length) return;
+      const w = 1000, h = 240, padL = 55, padR = 15, padT = 15, padB = 30;
+      const rates = data.map(d => d.rate);
+      const min = Math.min(...rates), max = Math.max(...rates);
+      const range = max - min || 1;
 
-      chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels: filtered.map(d => d.date),
-          datasets: [{
-            label: `${currency} to INR`,
-            data: filtered.map(d => d.rate),
-            borderColor: '#4f46e5',
-            backgroundColor: 'rgba(79, 70, 229, 0.1)',
-            borderWidth: 2,
-            pointRadius: 0,
-            fill: true,
-            tension: 0.2
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
-            y: { ticks: { callback: val => '₹' + val } }
-          }
-        }
-      });
+      const points = data.map((d, i) => {
+        const x = padL + (i / (data.length - 1 || 1)) * (w - padL - padR);
+        const y = padT + (1 - (d.rate - min) / range) * (h - padT - padB);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+
+      const firstDate = data[0].date;
+      const midDate = data[Math.floor(data.length / 2)].date;
+      const lastDate = data[data.length - 1].date;
+
+      document.getElementById('chartBox').innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4" />
+          <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" />
+          <text x="5" y="${padT + 5}" fill="#64748b" font-size="12">₹${max.toFixed(2)}</text>
+          <text x="5" y="${h - padB}" fill="#64748b" font-size="12">₹${min.toFixed(2)}</text>
+          <text x="${padL}" y="${h - 8}" fill="#64748b" font-size="12">${firstDate}</text>
+          <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midDate}</text>
+          <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastDate}</text>
+          <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${points}" />
+        </svg>
+      `;
     }
   </script>
 </body>
