@@ -23,11 +23,17 @@ CURRENCY_UNITS = {
 def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
     print(f"Opening {RBI_ARCHIVE_URL}...")
     with sync_playwright() as p:
-        # Changed to headless=True so it runs smoothly on GitHub servers
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context()
+        # Stealth launch options so RBI does not block or redirect headless Linux Chrome
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"]
+        )
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            viewport={"width": 1920, "height": 1080}
+        )
         page = context.new_page()
-        page.goto(RBI_ARCHIVE_URL, wait_until="domcontentloaded", timeout=60000)
+        page.goto(RBI_ARCHIVE_URL, wait_until="networkidle", timeout=60000)
         page.wait_for_timeout(3000)
 
         # Handle RBI's welcome language popup if shown, then reload the exact archive link
@@ -35,12 +41,14 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
         if english_btn.is_visible():
             print("Selecting 'English' on welcome popup...")
             english_btn.click()
-            page.wait_for_timeout(2000)
-
-        if page.url.lower() != RBI_ARCHIVE_URL.lower():
-            print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
-            page.goto(RBI_ARCHIVE_URL, wait_until="domcontentloaded", timeout=60000)
             page.wait_for_timeout(3000)
+
+        if "referenceratearchive" not in page.url.lower():
+            print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
+            page.goto(RBI_ARCHIVE_URL, wait_until="networkidle", timeout=60000)
+            page.wait_for_timeout(3000)
+
+        print(f"Current URL: {page.url}")
 
         # Ensure the 'All' checkbox is checked
         all_checkbox = page.locator("input[type='checkbox']:visible").first
@@ -52,6 +60,7 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
         visible_inputs = page.locator("input[type='text']:visible")
         count = visible_inputs.count()
         if count < 2:
+            print("Page title:", page.title())
             browser.close()
             raise RuntimeError("Could not find the From/To date boxes on the archive page.")
 
@@ -74,7 +83,7 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
 
         # Wait for the table if rates exist; safely continue if it's a holiday/weekend
         try:
-            page.wait_for_selector("table td:has-text('2026')", timeout=15000)
+            page.wait_for_selector("table td:has-text('2026')", timeout=20000)
             page.wait_for_timeout(2000)
         except Exception:
             pass
