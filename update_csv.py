@@ -150,15 +150,29 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
 
 if __name__ == "__main__":
     ist_now = datetime.now(ZoneInfo("Asia/Kolkata"))
-    today_str = ist_now.strftime("%d/%m/%Y")
+    today_dt = ist_now.date()
+    today_str = today_dt.strftime("%d/%m/%Y")
 
     if os.path.exists(CSV_FILENAME):
         base_df = pd.read_csv(CSV_FILENAME)
-        base_df["date"] = pd.to_datetime(
-            base_df["date"], format="mixed", dayfirst=True
-        ).dt.strftime("%Y-%m-%d")
-        max_existing_date = base_df["date"].max()
-        start_date = pd.to_datetime(max_existing_date).strftime("%d/%m/%Y")
+        parsed_dates = pd.to_datetime(
+            base_df["date"], format="mixed", dayfirst=True, errors="coerce"
+        )
+        base_df = base_df[parsed_dates.notna()].copy()
+        parsed_dates = parsed_dates[parsed_dates.notna()]
+        base_df["date"] = parsed_dates.dt.strftime("%Y-%m-%d")
+
+        # Ignore any future/invalid dates beyond today (IST)
+        valid_past_dates = [d for d in base_df["date"] if d <= today_dt.strftime("%Y-%m-%d")]
+        if valid_past_dates:
+            max_existing_date = max(valid_past_dates)
+            start_dt = datetime.strptime(max_existing_date, "%Y-%m-%d").date()
+            if start_dt > today_dt:
+                start_dt = today_dt
+            start_date = start_dt.strftime("%d/%m/%Y")
+        else:
+            max_existing_date = None
+            start_date = DEFAULT_START_DATE
     else:
         base_df = pd.DataFrame(columns=["date", "currency", "rate", "unit"])
         max_existing_date = None
