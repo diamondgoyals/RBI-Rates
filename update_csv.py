@@ -1,13 +1,13 @@
 import os
 from io import StringIO
 from datetime import datetime
+from zoneinfo import ZoneInfo
 import pandas as pd
 from playwright.sync_api import sync_playwright
 
 RBI_HOME_URL = "https://www.rbi.org.in/"
 RBI_ARCHIVE_URL = "https://www.rbi.org.in/scripts/referenceratearchive.aspx"
 
-# Always save the CSV inside the exact same folder as this script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CSV_FILENAME = os.path.join(SCRIPT_DIR, "rbi_forex_reference_rates_long.csv")
 DEFAULT_START_DATE = "01/04/2020"
@@ -21,43 +21,42 @@ CURRENCY_UNITS = {
     "IDR": 10000,
 }
 
+
 def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
     print("Initializing RBI session...")
     with sync_playwright() as p:
         browser = p.chromium.launch(
             headless=True,
-            args=["--disable-blink-features=AutomationControlled"]
+            args=["--disable-blink-features=AutomationControlled"],
         )
         context = browser.new_context(
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-            viewport={"width": 1920, "height": 1080}
+            viewport={"width": 1920, "height": 1080},
         )
         page = context.new_page()
 
-        # Step 1: Load homepage first to clear the welcome popup and establish session cookies
         page.goto(RBI_HOME_URL, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(3000)
 
-        english_btn = page.locator("input[value='English'], button:has-text('English'), a:has-text('English')").first
+        english_btn = page.locator(
+            "input[value='English'], button:has-text('English'), a:has-text('English')"
+        ).first
         if english_btn.is_visible():
             print("Selecting 'English' on welcome popup...")
             english_btn.click()
             page.wait_for_load_state("domcontentloaded")
             page.wait_for_timeout(3000)
 
-        # Step 2: Now navigate directly to the Reference Rate Archive page
         print(f"Navigating directly to {RBI_ARCHIVE_URL}...")
         page.goto(RBI_ARCHIVE_URL, wait_until="domcontentloaded", timeout=60000)
         page.wait_for_timeout(3000)
         print(f"Current URL: {page.url}")
 
-        # Ensure the 'All' checkbox is checked
         all_checkbox = page.locator("input[type='checkbox']:visible").first
         if all_checkbox.is_visible() and not all_checkbox.is_checked():
             all_checkbox.check()
             page.wait_for_timeout(500)
 
-        # Find the visible From Date and To Date boxes
         visible_inputs = page.locator("input[type='text']:visible")
         count = visible_inputs.count()
         if count < 2:
@@ -78,13 +77,11 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
             to_date,
         )
 
-        # Click the 'GO' button
         go_btn = page.get_by_text("GO", exact=True).locator("visible=true").first
         go_btn.click()
 
-        # Wait for the table if rates exist; safely continue if it's a holiday/weekend
         try:
-            page.wait_for_selector("table td:has-text('2026')", timeout=20000)
+            page.wait_for_selector("table td", timeout=20000)
             page.wait_for_timeout(2000)
         except Exception:
             pass
@@ -143,33 +140,52 @@ def fetch_rbi_reference_rates(from_date: str, to_date: str) -> pd.DataFrame:
 
     df = pd.DataFrame(records)
     if not df.empty:
-        df = df.drop_duplicates(subset=["date", "currency"]).sort_values(by=["date", "currency"]).reset_index(drop=True)
+        df = (
+            df.drop_duplicates(subset=["date", "currency"])
+            .sort_values(by=["date", "currency"])
+            .reset_index(drop=True)
+        )
     return df
 
 
 if __name__ == "__main__":
+    ist_now = datetime.now(ZoneInfo("Asia/Kolkata"))
+    today_str = ist_now.strftime("%d/%m/%Y")
+
     if os.path.exists(CSV_FILENAME):
         base_df = pd.read_csv(CSV_FILENAME)
-        # Normalize existing dates regardless of whether Excel saved them as DD-MM-YYYY or YYYY-MM-DD
-        base_df["date"] = pd.to_datetime(base_df["date"], format="mixed", dayfirst=True).dt.strftime("%Y-%m-%d")
-        start_date = pd.to_datetime(base_df["date"]).max().strftime("%d/%m/%Y")
+        base_df["date"] = pd.to_datetime(
+            base_df["date"], format="mixed", dayfirst=True
+        ).dt.strftime("%Y-%m-%d")
+        max_existing_date = base_df["date"].max()
+        start_date = pd.to_datetime(max_existing_date).strftime("%d/%m/%Y")
     else:
         base_df = pd.DataFrame(columns=["date", "currency", "rate", "unit"])
+        max_existing_date = None
         start_date = DEFAULT_START_DATE
 
-    today_str = datetime.now().strftime("%d/%m/%Y")
     df_new = fetch_rbi_reference_rates(from_date=start_date, to_date=today_str)
 
     if df_new.empty:
-        print("No new rates found (weekend, bank holiday, or before 5:00 PM IST).")
+        print("No rates returned from RBI archive.")
     else:
-        print(f"\nFetched {len(df_new)} rows (from {df_new['date'].min()} to {df_new['date'].max()}).")
-        print("Latest 6 entries:")
-        print(df_new.tail(6).to_string(index=False))
+        if max_existing_date:
+            truly_new = df_new[df_new["date"] > max_existing_date].copy()
+        else:
+            truly_new = df_new.copy()
 
-        combined_df = pd.concat([base_df, df_new]).drop_duplicates(
-            subset=["date", "currency"], keep="last"
-        )
-        combined_df = combined_df.sort_values(by=["date", "currency"]).reset_index(drop=True)
-        combined_df.to_csv(CSV_FILENAME, index=False)
-        print(f"\nDone! Updated '{CSV_FILENAME}' ({len(combined_df)} total rows).")
+        if truly_new.empty:
+            print(f"No new dates after {max_existing_date}. CSV already up to date.")
+        else:
+            print(f"\nFetched {len(truly_new)} new rows (from {truly_new['date'].min()} to {truly_new['date'].max()}).")
+            print("Latest 6 entries:")
+            print(truly_new.tail(6).to_string(index=False))
+
+            combined_df = (
+                pd.concat([base_df, truly_new])
+                .drop_duplicates(subset=["date", "currency"], keep="last")
+                .sort_values(by=["date", "currency"])
+                .reset_index(drop=True)
+            )
+            combined_df.to_csv(CSV_FILENAME, index=False)
+            print(f"\nDone! Updated '{CSV_FILENAME}' ({len(combined_df)} total rows).")
