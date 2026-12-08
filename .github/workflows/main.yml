@@ -1,0 +1,38 @@
+name: Auto Update RBI Rates
+
+on:
+  schedule:
+    # Runs Monday-Friday at 12:00 PM UTC (5:30 PM IST)
+    - cron: '0 12 * * 1-5'
+  workflow_dispatch: # Allows manual testing anytime
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies and Playwright browser
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Run RBI scraper script
+        run: python update_csv.py
+
+      - name: Commit and push updated CSV
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@https://github.com"
+          git add rbi_forex_reference_rates_long.csv
+          git commit -m "Auto-update RBI forex rates" || exit 0
+          git push
