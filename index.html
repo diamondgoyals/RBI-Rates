@@ -8,6 +8,7 @@
     :root {
       --primary: #1e1b4b;
       --accent: #4f46e5;
+      --forecast: #d97706;
       --green: #10b981;
       --green-hover: #059669;
       --bg: #f8fafc;
@@ -80,7 +81,7 @@
     .btn:hover { background: var(--green-hover); }
     main { padding: 2rem 1rem; display: flex; flex-direction: column; gap: 1.75rem; }
     h2 { font-size: 1.1rem; font-weight: 600; color: #334155; margin-bottom: 0.75rem; }
-    
+
     /* Cards - All 7 in 1 row on desktop, wraps cleanly on smaller screens */
     .cards-grid {
       display: grid;
@@ -225,6 +226,33 @@
       color: var(--text);
     }
 
+    /* Chart Legend */
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 0.65rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .legend-swatch-actual {
+      width: 18px;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+    .legend-swatch-forecast {
+      width: 18px;
+      height: 0;
+      border-top: 2.5px dashed var(--forecast);
+    }
+
     /* Chart */
     .chart-box {
       width: 100%;
@@ -261,6 +289,11 @@
       font-weight: 700;
       font-size: 0.95rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .chart-tooltip .tt-forecast-tag {
+      color: #fcd34d;
+      font-weight: 600;
+      margin-left: 0.2rem;
     }
 
     /* Bottom Timeline Range Scrubber */
@@ -450,6 +483,11 @@
         </div>
       </div>
 
+      <div class="chart-legend" id="chartLegend">
+        <span class="legend-item"><span class="legend-swatch-actual"></span> RBI Reference Rate</span>
+        <span class="legend-item" id="forecastLegendItem"><span class="legend-swatch-forecast"></span> 1-Month Expected Forecast (dollarrupee.in)</span>
+      </div>
+
       <div class="chart-box" id="chartBox"></div>
 
       <div class="scrubber-wrap">
@@ -501,6 +539,32 @@
   </main>
 
   <script>
+    // 1-Month Expected USD/INR Forecast sourced from https://dollarrupee.in/ (Dec 17, 2026 – Jan 15, 2027)
+    const USD_ONE_MONTH_FORECAST = [
+      { date: '2026-12-17', rate: 91.78, unit: 1 },
+      { date: '2026-12-18', rate: 91.64, unit: 1 },
+      { date: '2026-12-21', rate: 91.30, unit: 1 },
+      { date: '2026-12-22', rate: 91.53, unit: 1 },
+      { date: '2026-12-23', rate: 91.43, unit: 1 },
+      { date: '2026-12-24', rate: 91.24, unit: 1 },
+      { date: '2026-12-25', rate: 91.00, unit: 1 },
+      { date: '2026-12-28', rate: 91.08, unit: 1 },
+      { date: '2026-12-29', rate: 90.99, unit: 1 },
+      { date: '2026-12-30', rate: 91.46, unit: 1 },
+      { date: '2026-12-31', rate: 91.66, unit: 1 },
+      { date: '2027-01-01', rate: 90.98, unit: 1 },
+      { date: '2027-01-04', rate: 91.52, unit: 1 },
+      { date: '2027-01-05', rate: 91.73, unit: 1 },
+      { date: '2027-01-06', rate: 91.06, unit: 1 },
+      { date: '2027-01-07', rate: 91.06, unit: 1 },
+      { date: '2027-01-08', rate: 91.30, unit: 1 },
+      { date: '2027-01-11', rate: 90.69, unit: 1 },
+      { date: '2027-01-12', rate: 90.52, unit: 1 },
+      { date: '2027-01-13', rate: 90.51, unit: 1 },
+      { date: '2027-01-14', rate: 90.08, unit: 1 },
+      { date: '2027-01-15', rate: 89.78, unit: 1 }
+    ];
+
     let allData = [];
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
@@ -711,10 +775,23 @@
       `).join('');
     }
 
-    function getSeriesForCurrency(currency) {
+    function getActualSeriesForCurrency(currency) {
       return allData
         .filter(d => d.currency === currency)
-        .sort((a, b) => a.date.localeCompare(b.date));
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map(d => ({ ...d, isForecast: false }));
+    }
+
+    function getSeriesForCurrency(currency) {
+      const actual = getActualSeriesForCurrency(currency);
+      if (currency === 'USD' && actual.length) {
+        const lastActualDate = actual[actual.length - 1].date;
+        const forecastPts = USD_ONE_MONTH_FORECAST
+          .filter(f => f.date > lastActualDate)
+          .map(f => ({ ...f, currency: 'USD', isForecast: true }));
+        return [...actual, ...forecastPts];
+      }
+      return actual;
     }
 
     function setActivePreset(daysAttr) {
@@ -728,6 +805,7 @@
         btn.addEventListener('click', () => {
           const daysAttr = btn.dataset.days;
           const series = getSeriesForCurrency(selectedChartCurrency);
+          const actualSeries = getActualSeriesForCurrency(selectedChartCurrency);
           if (!series.length) return;
 
           if (daysAttr === 'ALL') {
@@ -735,7 +813,8 @@
             zoomEndIdx = series.length - 1;
           } else {
             const days = parseInt(daysAttr, 10);
-            const latestDateObj = new Date(series[series.length - 1].date + 'T00:00:00');
+            const anchorDateStr = (actualSeries.length ? actualSeries[actualSeries.length - 1] : series[series.length - 1]).date;
+            const latestDateObj = new Date(anchorDateStr + 'T00:00:00');
             const cutoffObj = new Date(latestDateObj);
             cutoffObj.setDate(cutoffObj.getDate() - days);
             const cutoffStr = cutoffObj.toISOString().slice(0, 10);
@@ -753,6 +832,10 @@
 
     function setChartCurrency(currency) {
       selectedChartCurrency = currency;
+      const forecastLegend = document.getElementById('forecastLegendItem');
+      if (forecastLegend) {
+        forecastLegend.style.display = currency === 'USD' ? 'inline-flex' : 'none';
+      }
       const series = getSeriesForCurrency(currency);
       zoomStartIdx = 0;
       zoomEndIdx = Math.max(0, series.length - 1);
@@ -766,7 +849,7 @@
       const leftH = document.getElementById('scrubberLeftHandle');
       const rightH = document.getElementById('scrubberRightHandle');
 
-      let mode = null; // 'left' | 'right' | 'move' | null
+      let mode = null;
       let startX = 0;
       let snapStartIdx = 0;
       let snapEndIdx = 0;
@@ -875,15 +958,24 @@
       const pts = fullData.map((d, i) => {
         const x = (i / denom) * w;
         const y = pad + (1 - (d.rate - min) / range) * (h - pad * 2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
+        return { x, y, isForecast: !!d.isForecast };
       });
 
-      const linePts = pts.join(' ');
-      const areaPts = `0,${h} ${linePts} ${w},${h}`;
+      const firstForecastIdx = pts.findIndex(p => p.isForecast);
+      const actualPts = firstForecastIdx === -1 ? pts : pts.slice(0, firstForecastIdx + 1);
+      const forecastPts = firstForecastIdx === -1 ? [] : pts.slice(firstForecastIdx);
+
+      const actualLineStr = actualPts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const forecastLineStr = forecastPts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const allLineStr = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const areaPts = `0,${h} ${allLineStr} ${w},${h}`;
 
       scrubSvg.innerHTML = `
-        <polygon points="${areaPts}" fill="#93c5fd" fill-opacity="0.45" />
-        <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="${linePts}" />
+        <polygon points="${areaPts}" fill="#93c5fd" fill-opacity="0.35" />
+        <polyline fill="none" stroke="#2563eb" stroke-width="1.5" points="${actualLineStr}" />
+        ${forecastPts.length > 1
+          ? `<polyline fill="none" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3 2" points="${forecastLineStr}" />`
+          : ''}
       `;
     }
 
@@ -906,10 +998,17 @@
       const coords = data.map((d, i) => {
         const x = padL + (i / (data.length - 1 || 1)) * (w - padL - padR);
         const y = padT + (1 - (d.rate - min) / range) * (h - padT - padB);
-        return { x, y, date: d.date, rate: d.rate, unit: d.unit };
+        return { x, y, date: d.date, rate: d.rate, unit: d.unit, isForecast: !!d.isForecast };
       });
 
-      const points = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const actualCoords = coords.filter(p => !p.isForecast);
+      const firstForecastIdx = coords.findIndex(p => p.isForecast);
+      const forecastCoords = firstForecastIdx === -1
+        ? []
+        : (firstForecastIdx > 0 ? [coords[firstForecastIdx - 1], ...coords.slice(firstForecastIdx)] : coords.slice(firstForecastIdx));
+
+      const actualPointsStr = actualCoords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const forecastPointsStr = forecastCoords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
       const firstDate = data[0].date;
       const midDate = data[Math.floor(data.length / 2)].date;
@@ -936,7 +1035,8 @@
           <text x="${padL}" y="${h - 8}" fill="#64748b" font-size="12">${firstDate}</text>
           <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midDate}</text>
           <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastDate}</text>
-          <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${points}" />
+          ${actualCoords.length ? `<polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${actualPointsStr}" />` : ''}
+          ${forecastCoords.length > 1 ? `<polyline fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 4" points="${forecastPointsStr}" />` : ''}
           <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" style="display:none;" />
           <circle id="hoverDot" cx="0" cy="0" r="5" fill="#4f46e5" stroke="#ffffff" stroke-width="2" style="display:none;" />
         </svg>
@@ -974,10 +1074,13 @@
 
         hoverDot.setAttribute('cx', pt.x.toFixed(1));
         hoverDot.setAttribute('cy', pt.y.toFixed(1));
+        hoverDot.setAttribute('fill', pt.isForecast ? '#d97706' : '#4f46e5');
         hoverDot.style.display = 'block';
 
         ttDate.textContent = `${pt.date} (${selectedChartCurrency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
-        ttRate.textContent = `₹${pt.rate.toFixed(4)}`;
+        ttRate.innerHTML = pt.isForecast
+          ? `₹${pt.rate.toFixed(4)} <span class="tt-forecast-tag">(Forecast)</span>`
+          : `₹${pt.rate.toFixed(4)}`;
 
         tooltip.style.left = `${(pt.x / w) * 100}%`;
         tooltip.style.top = `${(pt.y / h) * 100}%`;
