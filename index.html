@@ -80,7 +80,7 @@
     .btn:hover { background: var(--green-hover); }
     main { padding: 2rem 1rem; display: flex; flex-direction: column; gap: 1.75rem; }
     h2 { font-size: 1.1rem; font-weight: 600; color: #334155; margin-bottom: 0.75rem; }
-    
+
     /* Cards - All 7 in 1 row on desktop, wraps cleanly on smaller screens */
     .cards-grid {
       display: grid;
@@ -157,6 +157,44 @@
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
+    }
+
+    /* Currency Radio Group */
+    .radio-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-bottom: 0.9rem;
+    }
+    .radio-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.7rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+    .radio-pill:hover {
+      background: #eef2ff;
+      border-color: #a5b4fc;
+    }
+    .radio-pill input[type="radio"] {
+      accent-color: var(--accent);
+      cursor: pointer;
+      margin: 0;
+    }
+    .radio-pill.active {
+      background: #eef2ff;
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     /* Converter */
@@ -450,6 +488,8 @@
         </div>
       </div>
 
+      <div class="radio-group" id="chartCurrencyRadios" role="radiogroup" aria-label="Select currency for chart and historical rates"></div>
+
       <div class="chart-box" id="chartBox"></div>
 
       <div class="scrubber-wrap">
@@ -484,6 +524,7 @@
           <button type="button" id="resetLogBtn" class="small-btn">Reset</button>
         </div>
       </div>
+      <div class="radio-group" id="tableCurrencyRadios" role="radiogroup" aria-label="Filter historical rates by currency"></div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -547,11 +588,110 @@
       initLogFilters(dates, earliestDate, latestDate);
       initPresetButtons();
       initScrubberEvents();
-      setChartCurrency('USD');
 
-      document.getElementById('currencySelect').addEventListener('change', e => {
-        setChartCurrency(e.target.value);
+      const currencySelect = document.getElementById('currencySelect');
+      const availableCurrencies = [...new Set(allData.map(d => d.currency))].sort();
+      if (availableCurrencies.length) {
+        currencySelect.innerHTML = availableCurrencies.map(c => {
+          const sample = allData.find(d => d.currency === c);
+          const unit = sample?.unit || 1;
+          return `<option value="${c}">${c} (${unit} ${unit > 1 ? 'Units' : 'Unit'})</option>`;
+        }).join('');
+      }
+
+      const initialCurrency = availableCurrencies.includes('USD')
+        ? 'USD'
+        : (availableCurrencies[0] || 'USD');
+
+      renderCurrencyRadioGroups(availableCurrencies, initialCurrency);
+
+      currencySelect.value = initialCurrency;
+      currencySelect.addEventListener('change', e => {
+        selectCurrencyEverywhere(e.target.value, { syncTable: true });
       });
+
+      selectCurrencyEverywhere(initialCurrency, { syncTable: true });
+    }
+
+    function renderCurrencyRadioGroups(currencies, activeCurrency) {
+      const chartRadioContainer = document.getElementById('chartCurrencyRadios');
+      const tableRadioContainer = document.getElementById('tableCurrencyRadios');
+
+      chartRadioContainer.innerHTML = currencies.map(c => `
+        <label class="radio-pill ${c === activeCurrency ? 'active' : ''}" data-currency="${c}">
+          <input type="radio" name="chartCurrencyRadio" value="${c}" ${c === activeCurrency ? 'checked' : ''} />
+          <span>${c}</span>
+        </label>
+      `).join('');
+
+      tableRadioContainer.innerHTML =
+        `<label class="radio-pill ${activeCurrency === 'ALL' ? 'active' : ''}" data-table-currency="ALL">
+          <input type="radio" name="tableCurrencyRadio" value="ALL" ${activeCurrency === 'ALL' ? 'checked' : ''} />
+          <span>ALL</span>
+        </label>` +
+        currencies.map(c => `
+          <label class="radio-pill ${c === activeCurrency ? 'active' : ''}" data-table-currency="${c}">
+            <input type="radio" name="tableCurrencyRadio" value="${c}" ${c === activeCurrency ? 'checked' : ''} />
+            <span>${c}</span>
+          </label>
+        `).join('');
+
+      chartRadioContainer.querySelectorAll('input[name="chartCurrencyRadio"]').forEach(radio => {
+        radio.addEventListener('change', e => {
+          if (e.target.checked) {
+            selectCurrencyEverywhere(e.target.value, { syncTable: true });
+          }
+        });
+      });
+
+      tableRadioContainer.querySelectorAll('input[name="tableCurrencyRadio"]').forEach(radio => {
+        radio.addEventListener('change', e => {
+          if (!e.target.checked) return;
+          const val = e.target.value;
+          const currFilter = document.getElementById('tableCurrencyFilter');
+          currFilter.value = val;
+          currFilter.dispatchEvent(new Event('change'));
+          if (val !== 'ALL') {
+            selectCurrencyEverywhere(val, { syncTable: false });
+          }
+        });
+      });
+    }
+
+    function syncRadioVisualStates(chartCurr, tableCurr) {
+      document.querySelectorAll('#chartCurrencyRadios .radio-pill').forEach(pill => {
+        const isMatch = pill.dataset.currency === chartCurr;
+        pill.classList.toggle('active', isMatch);
+        const inp = pill.querySelector('input[type="radio"]');
+        if (inp) inp.checked = isMatch;
+      });
+
+      document.querySelectorAll('#tableCurrencyRadios .radio-pill').forEach(pill => {
+        const isMatch = pill.dataset.tableCurrency === tableCurr;
+        pill.classList.toggle('active', isMatch);
+        const inp = pill.querySelector('input[type="radio"]');
+        if (inp) inp.checked = isMatch;
+      });
+    }
+
+    function selectCurrencyEverywhere(currency, { syncTable = true } = {}) {
+      if (!currency) return;
+      const currencySelect = document.getElementById('currencySelect');
+      if (currencySelect && currencySelect.value !== currency) {
+        currencySelect.value = currency;
+      }
+
+      if (syncTable) {
+        const currFilter = document.getElementById('tableCurrencyFilter');
+        if (currFilter && currFilter.value !== currency) {
+          currFilter.value = currency;
+          currFilter.dispatchEvent(new Event('change'));
+        }
+      }
+
+      const activeTableCurr = document.getElementById('tableCurrencyFilter')?.value || currency;
+      syncRadioVisualStates(currency, activeTableCurr);
+      setChartCurrency(currency);
     }
 
     function initConverter(dates, latestDate) {
@@ -640,6 +780,8 @@
         const fromVal = fromInput.value;
         const toVal = toInput.value;
         const currVal = currFilter.value;
+
+        syncRadioVisualStates(selectedChartCurrency, currVal);
 
         const filtered = [...allData].reverse().filter(d => {
           if (fromVal && d.date < fromVal) return false;
