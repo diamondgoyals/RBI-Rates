@@ -101,6 +101,16 @@
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .card-label { font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+    .currency-link {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px dashed transparent;
+      cursor: pointer;
+    }
+    .currency-link:hover {
+      color: #3730a3;
+      border-bottom-color: currentColor;
+    }
     .card-unit { color: var(--muted); font-weight: 400; }
     .card-val { font-size: 1.3rem; font-weight: 700; color: #0f172a; margin-top: 0.25rem; white-space: nowrap; }
 
@@ -157,44 +167,6 @@
       background: var(--accent);
       color: #fff;
       border-color: var(--accent);
-    }
-
-    /* Currency Radio Buttons */
-    .radio-group {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .radio-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.45rem 0.85rem;
-      border: 1px solid #cbd5e1;
-      border-radius: 999px;
-      background: #f8fafc;
-      color: #1e293b;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      user-select: none;
-    }
-    .radio-pill:hover {
-      background: #eef2ff;
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .radio-pill input[type="radio"] {
-      accent-color: var(--accent);
-      cursor: pointer;
-      margin: 0;
-    }
-    .radio-helper {
-      margin-top: 0.6rem;
-      font-size: 0.8rem;
-      color: var(--muted);
     }
 
     /* Converter */
@@ -437,43 +409,6 @@
 
     <section class="panel">
       <div class="panel-header">
-        <h2>View Historical Rates &amp; Chart by Currency</h2>
-      </div>
-      <div class="radio-group" id="currencyRadioGroup" role="radiogroup" aria-label="Select currency to open historical rates and chart on a new page">
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="AED" />
-          <span>AED</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="EUR" />
-          <span>EUR</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="GBP" />
-          <span>GBP</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="IDR" />
-          <span>IDR</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="JPY" />
-          <span>JPY</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="RUB" />
-          <span>RUB</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="currencyPageRadio" value="USD" />
-          <span>USD</span>
-        </label>
-      </div>
-      <p class="radio-helper">Click any currency radio button to open its historical rates and chart on a new page.</p>
-    </section>
-
-    <section class="panel">
-      <div class="panel-header">
         <h2>Currency Converter Calculator</h2>
         <div class="controls-row">
           <label for="convDateSelect" class="control-label">Rate Date:</label>
@@ -576,19 +511,16 @@
   </main>
 
   <script>
+    const SCREENSHOT_CURRENCIES = ['AED', 'EUR', 'GBP', 'IDR', 'JPY', 'RUB', 'USD'];
     let allData = [];
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
     let zoomEndIdx = 0;
 
-    // Open historical rates and chart for clicked currency radio button on a new page
-    document.querySelectorAll('input[name="currencyPageRadio"]').forEach(radio => {
-      radio.addEventListener('change', e => {
-        if (!e.target.checked) return;
-        const curr = encodeURIComponent(e.target.value);
-        window.open(`currency-history.html?currency=${curr}`, '_blank', 'noopener,noreferrer');
-      });
-    });
+    function navigateToCurrencyPage(currency, event) {
+      if (event) event.preventDefault();
+      window.location.href = `currency-history.html?currency=${encodeURIComponent(currency)}`;
+    }
 
     // Fetch CSV directly from the same GitHub Pages folder
     fetch('rbi_forex_reference_rates_long.csv')
@@ -620,12 +552,18 @@
       document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Built for accuracy. Ready for action.`;
 
       const latestRows = allData.filter(d => d.date === latestDate);
-      document.getElementById('cardsGrid').innerHTML = latestRows.map(item => `
-        <div class="card">
-          <div class="card-label">${item.currency} <span class="card-unit">(${item.unit})</span></div>
-          <div class="card-val">₹${item.rate.toFixed(4)}</div>
-        </div>
-      `).join('');
+      document.getElementById('cardsGrid').innerHTML = latestRows.map(item => {
+        const isClickableCurrency = SCREENSHOT_CURRENCIES.includes(item.currency);
+        const currencyLabelHtml = isClickableCurrency
+          ? `<a href="currency-history.html?currency=${encodeURIComponent(item.currency)}" class="currency-link" onclick="navigateToCurrencyPage('${item.currency}', event)" title="View ${item.currency} historical rates and chart">${item.currency}</a>`
+          : item.currency;
+        return `
+          <div class="card">
+            <div class="card-label">${currencyLabelHtml} <span class="card-unit">(${item.unit})</span></div>
+            <div class="card-val">₹${item.rate.toFixed(4)}</div>
+          </div>
+        `;
+      }).join('');
 
       initConverter(dates, latestDate);
       initLogFilters(dates, earliestDate, latestDate);
