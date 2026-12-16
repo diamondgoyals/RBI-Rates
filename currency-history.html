@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Currency Historical Rates &amp; Chart</title>
+  <style>
+    :root {
+      --primary: #1e1b4b;
+      --accent: #4f46e5;
+      --green: #10b981;
+      --green-hover: #059669;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 1.5rem 1rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .header-flex {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.5rem; font-weight: 700; }
+    .subtitle { color: #c7d2fe; font-size: 0.875rem; margin-top: 0.25rem; }
+    .btn {
+      background: var(--green);
+      color: #fff;
+      text-decoration: none;
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--green-hover); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.22); }
+    main { padding: 2rem 1rem; display: flex; flex-direction: column; gap: 1.75rem; }
+    h2 { font-size: 1.1rem; font-weight: 600; color: #334155; }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .controls-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .control-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    input[type="date"] {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+      background: #fff;
+    }
+    input[type="date"]:focus { border-color: var(--accent); }
+    .small-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .small-btn:hover { background: #e2e8f0; }
+    .small-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    /* Chart */
+    .chart-box {
+      width: 100%;
+      height: 260px;
+      position: relative;
+      cursor: crosshair;
+      user-select: none;
+      touch-action: pan-y;
+    }
+    svg { width: 100%; height: 100%; overflow: visible; }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.45rem 0.7rem;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+      white-space: nowrap;
+      transform: translate(-50%, -115%);
+      opacity: 0;
+      transition: opacity 0.1s ease;
+      z-index: 10;
+    }
+    .chart-tooltip.visible { opacity: 1; }
+    .chart-tooltip .tt-date { color: #c7d2fe; font-size: 0.72rem; }
+    .chart-tooltip .tt-rate {
+      font-weight: 700;
+      font-size: 0.95rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .chart-hint {
+      margin-top: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Table */
+    .table-wrap {
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left; }
+    thead { background: #f1f5f9; position: sticky; top: 0; z-index: 2; }
+    th, td { padding: 0.65rem 1rem; border-bottom: 1px solid var(--border); }
+    th { font-weight: 600; color: #475569; }
+    tr:hover { background: #f8fafc; }
+    .badge {
+      background: #eef2ff;
+      color: var(--accent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.75rem;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="container header-flex">
+      <div>
+        <h1 id="pageTitle">Historical Rates &amp; Chart</h1>
+        <p class="subtitle" id="pageSubtitle">Loading currency data...</p>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="btn btn-secondary">← Back to Overview</a>
+        <a href="rbi_forex_reference_rates_long.csv" download="rbi_forex_reference_rates.csv" class="btn">
+          Download Raw CSV
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <div class="panel-header">
+        <h2 id="chartHeading">Exchange Rate Chart</h2>
+        <div class="controls-row">
+          <button type="button" class="small-btn preset-btn" data-days="30">1M</button>
+          <button type="button" class="small-btn preset-btn" data-days="90">3M</button>
+          <button type="button" class="small-btn preset-btn" data-days="180">6M</button>
+          <button type="button" class="small-btn preset-btn" data-days="365">1Y</button>
+          <button type="button" class="small-btn preset-btn active" data-days="ALL">ALL</button>
+        </div>
+      </div>
+      <div class="chart-box" id="chartBox"></div>
+      <div class="chart-hint">
+        <span>Hover over the chart to inspect daily values • Use 1M / 3M / 6M / 1Y / ALL to adjust range</span>
+        <span id="rangeSummary"></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2 id="tableHeading">Historical Rates</h2>
+        <div class="controls-row">
+          <label for="fromDate" class="control-label">From:</label>
+          <input type="date" id="fromDate" />
+          <label for="toDate" class="control-label">To:</label>
+          <input type="date" id="toDate" />
+          <button type="button" id="resetDates" class="small-btn">Reset</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Currency</th>
+              <th>Rate (₹)</th>
+              <th>Unit</th>
+            </tr>
+          </thead>
+          <tbody id="ratesBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ALLOWED_CURRENCIES = ['AED', 'EUR', 'GBP', 'IDR', 'JPY', 'RUB', 'USD'];
+    const params = new URLSearchParams(window.location.search);
+    const requested = (params.get('currency') || 'USD').toUpperCase();
+    const currency = ALLOWED_CURRENCIES.includes(requested) ? requested : 'USD';
+
+    let currencySeries = [];
+    let activeDays = 'ALL';
+
+    document.title = `${currency} Historical Rates & Chart — RBI Forex Reference Rates`;
+    document.getElementById('pageTitle').textContent = `${currency} Historical Rates & Chart`;
+    document.getElementById('chartHeading').textContent = `${currency} to INR Chart`;
+    document.getElementById('tableHeading').textContent = `${currency} Historical Rates`;
+
+    fetch('rbi_forex_reference_rates_long.csv')
+      .then(res => {
+        if (!res.ok) throw new Error('Network error');
+        return res.text();
+      })
+      .then(text => {
+        const lines = text.trim().split(/\r?\n/);
+        currencySeries = lines.slice(1).map(line => {
+          const [date, curr, rate, unit] = line.split(',');
+          return {
+            date: date?.trim(),
+            currency: curr?.trim(),
+            rate: parseFloat(rate),
+            unit: parseFloat(unit) || 1
+          };
+        })
+          .filter(d => d.currency === currency && d.date && !isNaN(d.rate))
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        if (!currencySeries.length) {
+          document.getElementById('pageSubtitle').textContent = `No records found for ${currency}.`;
+          return;
+        }
+
+        const unitVal = currencySeries[currencySeries.length - 1].unit || 1;
+        const latestRow = currencySeries[currencySeries.length - 1];
+        document.getElementById('pageSubtitle').textContent =
+          `Unit: ${unitVal} ${unitVal > 1 ? 'Units' : 'Unit'} • Latest (${latestRow.date}): ₹${latestRow.rate.toFixed(4)}`;
+
+        initDateFilters();
+        initPresets();
+        refreshView();
+      })
+      .catch(() => {
+        document.getElementById('pageSubtitle').textContent = 'Error loading CSV data.';
+      });
+
+    function initDateFilters() {
+      const fromInput = document.getElementById('fromDate');
+      const toInput = document.getElementById('toDate');
+      const resetBtn = document.getElementById('resetDates');
+
+      const minDate = currencySeries[0].date;
+      const maxDate = currencySeries[currencySeries.length - 1].date;
+      fromInput.min = minDate;
+      fromInput.max = maxDate;
+      toInput.min = minDate;
+      toInput.max = maxDate;
+
+      fromInput.addEventListener('change', () => {
+        activeDays = null;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        refreshView();
+      });
+      toInput.addEventListener('change', () => {
+        activeDays = null;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        refreshView();
+      });
+      resetBtn.addEventListener('click', () => {
+        fromInput.value = '';
+        toInput.value = '';
+        activeDays = 'ALL';
+        document.querySelectorAll('.preset-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.days === 'ALL');
+        });
+        refreshView();
+      });
+    }
+
+    function initPresets() {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeDays = btn.dataset.days;
+          document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          if (activeDays === 'ALL') {
+            document.getElementById('fromDate').value = '';
+            document.getElementById('toDate').value = '';
+          } else {
+            const days = parseInt(activeDays, 10);
+            const latestDateObj = new Date(currencySeries[currencySeries.length - 1].date + 'T00:00:00');
+            const cutoffObj = new Date(latestDateObj);
+            cutoffObj.setDate(cutoffObj.getDate() - days);
+            document.getElementById('fromDate').value = cutoffObj.toISOString().slice(0, 10);
+            document.getElementById('toDate').value = '';
+          }
+          refreshView();
+        });
+      });
+    }
+
+    function refreshView() {
+      const fromVal = document.getElementById('fromDate').value;
+      const toVal = document.getElementById('toDate').value;
+
+      const filteredAsc = currencySeries.filter(d => {
+        if (fromVal && d.date < fromVal) return false;
+        if (toVal && d.date > toVal) return false;
+        return true;
+      });
+
+      renderChart(filteredAsc);
+      renderTable([...filteredAsc].reverse());
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById('ratesBody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:1.25rem;">No historical rates found for the selected dates.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td><strong>${r.date}</strong></td>
+          <td><span class="badge">${r.currency}</span></td>
+          <td class="mono">₹${r.rate.toFixed(4)}</td>
+          <td style="color:#64748b">${r.unit}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderChart(data) {
+      const chartBox = document.getElementById('chartBox');
+      const summaryEl = document.getElementById('rangeSummary');
+      if (!data.length) {
+        chartBox.innerHTML = `<p style="color:var(--muted); padding:2rem; text-align:center;">No chart data for selected range.</p>`;
+        summaryEl.textContent = '';
+        return;
+      }
+
+      const w = 1000, h = 240, padL = 58, padR = 16, padT = 16, padB = 30;
+      const rates = data.map(d => d.rate);
+      const min = Math.min(...rates), max = Math.max(...rates);
+      const range = max - min || 1;
+
+      const coords = data.map((d, i) => {
+        const x = padL + (i / (data.length - 1 || 1)) * (w - padL - padR);
+        const y = padT + (1 - (d.rate - min) / range) * (h - padT - padB);
+        return { x, y, date: d.date, rate: d.rate, unit: d.unit };
+      });
+
+      const points = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const firstDate = data[0].date;
+      const midDate = data[Math.floor(data.length / 2)].date;
+      const lastDate = data[data.length - 1].date;
+      summaryEl.textContent = `${data.length} records (${firstDate} to ${lastDate})`;
+
+      chartBox.innerHTML = `
+        <div class="chart-tooltip" id="chartTooltip">
+          <div class="tt-date" id="ttDate"></div>
+          <div class="tt-rate" id="ttRate"></div>
+        </div>
+        <svg id="trendSvg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+          <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="4" />
+          <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" />
+          <text x="5" y="${padT + 5}" fill="#64748b" font-size="12">₹${max.toFixed(2)}</text>
+          <text x="5" y="${h - padB}" fill="#64748b" font-size="12">₹${min.toFixed(2)}</text>
+          <text x="${padL}" y="${h - 8}" fill="#64748b" font-size="12">${firstDate}</text>
+          <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midDate}</text>
+          <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastDate}</text>
+          <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" points="${points}" />
+          <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" style="display:none;" />
+          <circle id="hoverDot" cx="0" cy="0" r="5" fill="#4f46e5" stroke="#ffffff" stroke-width="2" style="display:none;" />
+        </svg>
+      `;
+
+      const svg = document.getElementById('trendSvg');
+      const hoverLine = document.getElementById('hoverLine');
+      const hoverDot = document.getElementById('hoverDot');
+      const tooltip = document.getElementById('chartTooltip');
+      const ttDate = document.getElementById('ttDate');
+      const ttRate = document.getElementById('ttRate');
+
+      function updateHover(clientX) {
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width) return;
+        const relX = ((clientX - rect.left) / rect.width) * w;
+        const svgX = Math.max(padL, Math.min(w - padR, relX));
+        const ratio = (svgX - padL) / (w - padL - padR || 1);
+        const idx = Math.round(ratio * (coords.length - 1));
+        const pt = coords[idx];
+        if (!pt) return;
+
+        hoverLine.setAttribute('x1', pt.x.toFixed(1));
+        hoverLine.setAttribute('x2', pt.x.toFixed(1));
+        hoverLine.style.display = 'block';
+
+        hoverDot.setAttribute('cx', pt.x.toFixed(1));
+        hoverDot.setAttribute('cy', pt.y.toFixed(1));
+        hoverDot.style.display = 'block';
+
+        ttDate.textContent = `${pt.date} (${currency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
+        ttRate.textContent = `₹${pt.rate.toFixed(4)}`;
+
+        tooltip.style.left = `${(pt.x / w) * 100}%`;
+        tooltip.style.top = `${(pt.y / h) * 100}%`;
+        tooltip.classList.add('visible');
+      }
+
+      svg.addEventListener('mousemove', e => updateHover(e.clientX));
+      svg.addEventListener('mouseleave', () => {
+        hoverLine.style.display = 'none';
+        hoverDot.style.display = 'none';
+        tooltip.classList.remove('visible');
+      });
+    }
+  </script>
+</body>
+</html>
