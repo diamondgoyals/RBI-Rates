@@ -81,6 +81,86 @@
     main { padding: 2rem 1rem; display: flex; flex-direction: column; gap: 1.75rem; }
     h2 { font-size: 1.1rem; font-weight: 600; color: #334155; margin-bottom: 0.75rem; }
 
+    /* Live Market Rates Section */
+    .live-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .live-header h2 {
+      margin-bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse-dot 1.8s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+    .live-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .live-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+    .live-card {
+      background: var(--card);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--green);
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .live-card-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .live-card-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+    .live-card-val {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
     /* Cards - All 7 in 1 row on desktop, wraps cleanly on smaller screens */
     .cards-grid {
       display: grid;
@@ -402,6 +482,36 @@
   </header>
 
   <main class="container">
+    <!-- NEW: Live Market Rates Section -->
+    <section>
+      <div class="live-header">
+        <h2>
+          Live Market Rates
+          <span class="live-pill"><span class="live-dot"></span>Live</span>
+        </h2>
+        <div class="live-meta">
+          <span id="liveUpdated">Fetching live rates...</span>
+          <button type="button" id="refreshLiveBtn" class="small-btn">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="live-cards-grid">
+        <div class="live-card">
+          <div>
+            <div class="live-card-title">USD / INR</div>
+            <div class="live-card-sub">US Dollar to Indian Rupee (1 Unit)</div>
+          </div>
+          <div class="live-card-val" id="liveUsdInr">Loading...</div>
+        </div>
+        <div class="live-card">
+          <div>
+            <div class="live-card-title">EUR / INR</div>
+            <div class="live-card-sub">Euro to Indian Rupee (1 Unit)</div>
+          </div>
+          <div class="live-card-val" id="liveEurInr">Loading...</div>
+        </div>
+      </div>
+    </section>
+
     <section>
       <h2>Latest Reference Rates (in INR)</h2>
       <div id="cardsGrid" class="cards-grid"></div>
@@ -516,6 +626,45 @@
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
     let zoomEndIdx = 0;
+
+    // --- Live Market Rates (USD/INR & EUR/INR) ---
+    async function fetchLiveRates() {
+      const statusEl = document.getElementById('liveUpdated');
+      const usdEl = document.getElementById('liveUsdInr');
+      const eurEl = document.getElementById('liveEurInr');
+
+      try {
+        statusEl.textContent = 'Updating...';
+        const [usdRes, eurRes] = await Promise.all([
+          fetch('https://open.er-api.com/v6/latest/USD'),
+          fetch('https://open.er-api.com/v6/latest/EUR')
+        ]);
+
+        if (!usdRes.ok || !eurRes.ok) throw new Error('API response error');
+
+        const usdData = await usdRes.json();
+        const eurData = await eurRes.json();
+
+        usdEl.textContent = '₹' + usdData.rates.INR.toFixed(4);
+        eurEl.textContent = '₹' + eurData.rates.INR.toFixed(4);
+
+        const now = new Date().toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        statusEl.textContent = `Updated at ${now} • Auto-refreshes every 60s`;
+      } catch (err) {
+        console.error('Error fetching live rates:', err);
+        statusEl.textContent = 'Could not fetch live rates';
+        if (usdEl.textContent === 'Loading...') usdEl.textContent = 'N/A';
+        if (eurEl.textContent === 'Loading...') eurEl.textContent = 'N/A';
+      }
+    }
+
+    fetchLiveRates();
+    setInterval(fetchLiveRates, 60000);
+    document.getElementById('refreshLiveBtn').addEventListener('click', fetchLiveRates);
 
     function navigateToCurrencyPage(currency, event) {
       if (event) event.preventDefault();
