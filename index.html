@@ -831,6 +831,7 @@
             <option value="JPY">JPY (100 Units)</option>
             <option value="AED">AED (1 Unit)</option>
             <option value="IDR">IDR (10,000 Units)</option>
+            <option value="RUB">RUB (1 Unit)</option>
           </select>
         </div>
       </div>
@@ -896,13 +897,29 @@
   </footer>
 
   <script>
-    const SCREENSHOT_CURRENCIES = ['AED', 'EUR', 'GBP', 'IDR', 'JPY', 'RUB', 'USD'];
+    const CARD_ORDER = ['USD', 'EUR', 'GBP', 'JPY', 'AED', 'IDR', 'RUB'];
+    const SCREENSHOT_CURRENCIES = [...CARD_ORDER];
     const LIVE_REFRESH_MS = 60000;
+    const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC'
+    });
+
     let allData = [];
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
     let zoomEndIdx = 0;
     let liveTimerId = null;
+
+    function formatDisplayDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+      return DATE_FORMATTER.format(dt);
+    }
 
     // --- Live Market Rates (USD/INR & EUR/INR) ---
     async function fetchLiveRates() {
@@ -1002,9 +1019,19 @@
       const dates = [...new Set(allData.map(d => d.date))].sort();
       const latestDate = dates[dates.length - 1];
       const earliestDate = dates[0];
-      document.getElementById('lastUpdated').textContent = `Latest Data: ${latestDate} • Built for accuracy. Ready for action.`;
+      document.getElementById('lastUpdated').textContent = `Latest Data: ${formatDisplayDate(latestDate)} • Built for accuracy. Ready for action.`;
 
-      const latestRows = allData.filter(d => d.date === latestDate);
+      const latestRows = allData
+        .filter(d => d.date === latestDate)
+        .sort((a, b) => {
+          const idxA = CARD_ORDER.indexOf(a.currency);
+          const idxB = CARD_ORDER.indexOf(b.currency);
+          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+          if (idxA !== -1) return -1;
+          if (idxB !== -1) return 1;
+          return a.currency.localeCompare(b.currency);
+        });
+
       document.getElementById('cardsGrid').innerHTML = latestRows.map(item => {
         const isClickableCurrency = SCREENSHOT_CURRENCIES.includes(item.currency);
         const currencyLabelHtml = isClickableCurrency
@@ -1039,7 +1066,7 @@
       const rateText = document.getElementById('convRateText');
 
       dateSelect.innerHTML = [...dates].reverse().map(d =>
-        `<option value="${d}">${d}${d === latestDate ? ' (Latest)' : ''}</option>`
+        `<option value="${d}">${formatDisplayDate(d)}${d === latestDate ? ' (Latest)' : ''}</option>`
       ).join('');
 
       const currencies = ['INR', ...[...new Set(allData.map(d => d.currency))].sort()];
@@ -1077,7 +1104,7 @@
           fromAmt.value = isNaN(val) ? '' : (val / crossRate).toFixed(4);
         }
 
-        rateText.innerHTML = `<strong>1 ${fromCurr.value}</strong> = <strong>${crossRate.toFixed(4)} ${toCurr.value}</strong> (as on ${selectedDate})`;
+        rateText.innerHTML = `<strong>1 ${fromCurr.value}</strong> = <strong>${crossRate.toFixed(4)} ${toCurr.value}</strong> (as on ${formatDisplayDate(selectedDate)})`;
       }
 
       fromAmt.addEventListener('input', () => calculate('forward'));
@@ -1178,7 +1205,7 @@
       }
       document.getElementById('tableBody').innerHTML = rows.map(r => `
         <tr>
-          <td><strong>${r.date}</strong></td>
+          <td><strong>${formatDisplayDate(r.date)}</strong></td>
           <td><span class="badge">${r.currency}</span></td>
           <td class="mono">₹${r.rate.toFixed(4)}</td>
           <td style="color:#64748b">${r.unit}</td>
@@ -1389,11 +1416,15 @@
       const midDate = data[Math.floor(data.length / 2)].date;
       const lastDate = data[data.length - 1].date;
 
+      const firstLabel = formatDisplayDate(firstDate);
+      const midLabel = formatDisplayDate(midDate);
+      const lastLabel = formatDisplayDate(lastDate);
+
       const zoomLabel = document.getElementById('zoomRangeLabel');
       if (zoomStartIdx === 0 && zoomEndIdx === fullData.length - 1) {
-        zoomLabel.textContent = `Showing all ${fullData.length} dates (${firstDate} to ${lastDate})`;
+        zoomLabel.textContent = `Showing all ${fullData.length} dates (${firstLabel} to ${lastLabel})`;
       } else {
-        zoomLabel.textContent = `Showing ${data.length} of ${fullData.length} dates (${firstDate} to ${lastDate})`;
+        zoomLabel.textContent = `Showing ${data.length} of ${fullData.length} dates (${firstLabel} to ${lastLabel})`;
       }
 
       const chartBox = document.getElementById('chartBox');
@@ -1413,9 +1444,9 @@
           <line x1="${padL}" y1="${h - padB}" x2="${w - padR}" y2="${h - padB}" stroke="#cbd5e1" />
           <text x="5" y="${padT + 5}" fill="#64748b" font-size="12">₹${max.toFixed(2)}</text>
           <text x="5" y="${h - padB}" fill="#64748b" font-size="12">₹${min.toFixed(2)}</text>
-          <text x="${padL}" y="${h - 8}" fill="#64748b" font-size="12">${firstDate}</text>
-          <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midDate}</text>
-          <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastDate}</text>
+          <text x="${padL}" y="${h - 8}" fill="#64748b" font-size="12">${firstLabel}</text>
+          <text x="${w / 2}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="middle">${midLabel}</text>
+          <text x="${w - padR}" y="${h - 8}" fill="#64748b" font-size="12" text-anchor="end">${lastLabel}</text>
           <polygon points="${areaPoints}" fill="url(#areaGrad)" />
           <polyline fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round" points="${points}" />
           <line id="hoverLine" x1="0" y1="${padT}" x2="0" y2="${h - padB}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3" style="display:none;" />
@@ -1457,7 +1488,7 @@
         hoverDot.setAttribute('cy', pt.y.toFixed(1));
         hoverDot.style.display = 'block';
 
-        ttDate.textContent = `${pt.date} (${selectedChartCurrency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
+        ttDate.textContent = `${formatDisplayDate(pt.date)} (${selectedChartCurrency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
         ttRate.textContent = `₹${pt.rate.toFixed(4)}`;
 
         tooltip.style.left = `${(pt.x / w) * 100}%`;
