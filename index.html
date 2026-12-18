@@ -222,6 +222,44 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Percentage Change Pill */
+    .chart-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .change-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.22rem 0.68rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      white-space: nowrap;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .change-pill.up {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .change-pill.down {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .change-pill.flat {
+      background: #e2e8f0;
+      color: #334155;
+    }
+
     /* Live Market Rates Section */
     .live-header {
       display: flex;
@@ -817,7 +855,10 @@
 
     <section class="panel">
       <div class="panel-header">
-        <h2>Historical Exchange Rate Chart</h2>
+        <div class="chart-title-wrap">
+          <h2>Historical Exchange Rate Chart</h2>
+          <span id="chartChangePill" class="change-pill" style="display:none;"></span>
+        </div>
         <div class="controls-row">
           <button type="button" class="small-btn preset-btn" data-days="30">1M</button>
           <button type="button" class="small-btn preset-btn" data-days="90">3M</button>
@@ -911,6 +952,7 @@
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
     let zoomEndIdx = 0;
+    let activePeriodLabel = 'ALL';
     let liveTimerId = null;
 
     function formatDisplayDate(isoDate) {
@@ -919,6 +961,28 @@
       if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
       const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
       return DATE_FORMATTER.format(dt);
+    }
+
+    function updateChangePill(el, startRate, endRate, periodLabel) {
+      if (!el || !startRate || isNaN(startRate) || isNaN(endRate)) {
+        if (el) el.style.display = 'none';
+        return;
+      }
+      const pct = ((endRate - startRate) / startRate) * 100;
+      const absPct = Math.abs(pct).toFixed(2);
+
+      el.classList.remove('up', 'down', 'flat');
+      if (pct > 0.0001) {
+        el.classList.add('up');
+        el.textContent = `↑ +${absPct}% (${periodLabel})`;
+      } else if (pct < -0.0001) {
+        el.classList.add('down');
+        el.textContent = `↓ -${absPct}% (${periodLabel})`;
+      } else {
+        el.classList.add('flat');
+        el.textContent = `→ 0.00% (${periodLabel})`;
+      }
+      el.style.display = 'inline-flex';
     }
 
     // --- Live Market Rates (USD/INR & EUR/INR) ---
@@ -1220,9 +1284,13 @@
     }
 
     function setActivePreset(daysAttr) {
+      let matchedLabel = null;
       document.querySelectorAll('.preset-btn').forEach(btn => {
-        btn.classList.toggle('active', daysAttr !== null && btn.dataset.days === daysAttr);
+        const isActive = daysAttr !== null && btn.dataset.days === daysAttr;
+        btn.classList.toggle('active', isActive);
+        if (isActive) matchedLabel = btn.textContent.trim();
       });
+      activePeriodLabel = matchedLabel || 'Custom';
     }
 
     function initPresetButtons() {
@@ -1398,6 +1466,12 @@
       updateScrubberUI(fullData);
 
       const data = fullData.slice(zoomStartIdx, zoomEndIdx + 1);
+      const pillEl = document.getElementById('chartChangePill');
+      const periodLabel = (zoomStartIdx === 0 && zoomEndIdx === fullData.length - 1)
+        ? 'ALL'
+        : activePeriodLabel;
+      updateChangePill(pillEl, data[0].rate, data[data.length - 1].rate, periodLabel);
+
       const w = 1000, h = 230, padL = 55, padR = 15, padT = 15, padB = 30;
       const rates = data.map(d => d.rate);
       const min = Math.min(...rates), max = Math.max(...rates);
