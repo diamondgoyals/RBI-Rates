@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RBI Forex Reference Rates</title>
+  <link rel="icon" type="image/jpeg" href="Logo1.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
@@ -60,6 +61,23 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 1.25rem;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .brand-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      object-fit: cover;
+      border: 2px solid rgba(165, 180, 252, 0.55);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      background: #0f172a;
+      flex-shrink: 0;
     }
 
     .header-actions {
@@ -645,9 +663,12 @@
 
   <header>
     <div class="container header-flex">
-      <div>
-        <h1>RBI Forex Reference Rates</h1>
-        <p class="subtitle" id="lastUpdated">Fetching rates...</p>
+      <div class="brand-wrap">
+        <img src="Logo1.jpg" alt="RBI Forex Reference Rates Logo" class="brand-logo" />
+        <div>
+          <h1>RBI Forex Reference Rates</h1>
+          <p class="subtitle" id="lastUpdated">Fetching rates...</p>
+        </div>
       </div>
       <div class="header-actions">
         <div class="author-badge">
