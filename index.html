@@ -222,6 +222,30 @@
       font-variant-numeric: tabular-nums;
     }
 
+    /* Circular Country Flag Icons */
+    .flag-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.14);
+      overflow: hidden;
+    }
+
+    .flag-icon.lg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .curr-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      vertical-align: middle;
+    }
+
     /* Percentage Change Pill */
     .chart-title-wrap {
       display: flex;
@@ -350,12 +374,15 @@
       font-weight: 700;
       color: var(--primary);
       letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
     }
 
     .live-card-sub {
       font-size: 0.75rem;
       color: var(--muted);
-      margin-top: 0.2rem;
+      margin-top: 0.25rem;
     }
 
     .live-card-val {
@@ -400,6 +427,9 @@
       color: var(--accent);
       text-transform: uppercase;
       letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
     }
 
     .currency-link {
@@ -533,6 +563,7 @@
 
     .conv-input-group {
       display: flex;
+      align-items: center;
       gap: 0.5rem;
     }
 
@@ -544,10 +575,24 @@
       padding: 0.6rem 0.85rem;
     }
 
-    .conv-input-group select {
-      min-width: 105px;
-      font-weight: 600;
+    .conv-curr-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
       background: #f8fafc;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 0 0.55rem;
+      height: 44px;
+    }
+
+    .conv-curr-box select {
+      border: none;
+      background: transparent;
+      padding: 0.25rem 0.15rem;
+      min-width: 72px;
+      font-weight: 600;
+      box-shadow: none;
     }
 
     .swap-btn {
@@ -616,15 +661,18 @@
     .chart-tooltip.visible { opacity: 1; }
 
     .chart-tooltip .tt-date {
-      color: #94a3b8;
+      color: #cbd5e1;
       font-size: 0.7rem;
       font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
     }
 
     .chart-tooltip .tt-rate {
       font-weight: 700;
       font-size: 0.98rem;
-      margin-top: 0.1rem;
+      margin-top: 0.15rem;
     }
 
     /* Bottom Timeline Range Scrubber */
@@ -751,10 +799,13 @@
     tbody tr:hover { background: #f8fafc; }
 
     .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
       background: var(--accent-soft);
       color: var(--accent);
-      padding: 0.2rem 0.55rem;
-      border-radius: 6px;
+      padding: 0.22rem 0.6rem 0.22rem 0.35rem;
+      border-radius: 999px;
       font-weight: 700;
       font-size: 0.72rem;
       letter-spacing: 0.03em;
@@ -800,14 +851,14 @@
       <div class="live-cards-grid">
         <div class="live-card" id="liveUsdCard">
           <div>
-            <div class="live-card-title">USD / INR</div>
+            <div class="live-card-title" id="liveUsdTitle">USD / INR</div>
             <div class="live-card-sub">US Dollar to Indian Rupee (1 Unit)</div>
           </div>
           <div class="live-card-val" id="liveUsdInr">Loading...</div>
         </div>
         <div class="live-card" id="liveEurCard">
           <div>
-            <div class="live-card-title">EUR / INR</div>
+            <div class="live-card-title" id="liveEurTitle">EUR / INR</div>
             <div class="live-card-sub">Euro to Indian Rupee (1 Unit)</div>
           </div>
           <div class="live-card-val" id="liveEurInr">Loading...</div>
@@ -833,7 +884,10 @@
           <label for="convFromAmount">Amount</label>
           <div class="conv-input-group">
             <input type="number" id="convFromAmount" value="1" min="0" step="any" />
-            <select id="convFromCurrency"></select>
+            <div class="conv-curr-box">
+              <span id="convFromFlag"></span>
+              <select id="convFromCurrency"></select>
+            </div>
           </div>
         </div>
 
@@ -843,7 +897,10 @@
           <label for="convToAmount">Converted Amount</label>
           <div class="conv-input-group">
             <input type="number" id="convToAmount" min="0" step="any" />
-            <select id="convToCurrency"></select>
+            <div class="conv-curr-box">
+              <span id="convToFlag"></span>
+              <select id="convToCurrency"></select>
+            </div>
           </div>
         </div>
       </div>
@@ -948,12 +1005,35 @@
       timeZone: 'UTC'
     });
 
+    const FLAG_SVGS = {
+      USD: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#fff"/><rect y="0" width="24" height="3.4" fill="#dc2626"/><rect y="6.8" width="24" height="3.4" fill="#dc2626"/><rect y="13.6" width="24" height="3.4" fill="#dc2626"/><rect y="20.4" width="24" height="3.6" fill="#dc2626"/><rect width="12" height="13.6" fill="#1d4ed8"/><circle cx="4" cy="4" r="1" fill="#fff"/><circle cx="8" cy="4" r="1" fill="#fff"/><circle cx="6" cy="7" r="1" fill="#fff"/><circle cx="4" cy="10" r="1" fill="#fff"/><circle cx="8" cy="10" r="1" fill="#fff"/></svg>`,
+      INR: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="8" y="0" fill="#f97316"/><rect width="24" height="8" y="8" fill="#ffffff"/><rect width="24" height="8" y="16" fill="#16a34a"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#1d4ed8" stroke-width="1.3"/><circle cx="12" cy="12" r="1" fill="#1d4ed8"/></svg>`,
+      EUR: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#1e3a8a"/><circle cx="12" cy="5.2" r="1.1" fill="#facc15"/><circle cx="12" cy="18.8" r="1.1" fill="#facc15"/><circle cx="5.2" cy="12" r="1.1" fill="#facc15"/><circle cx="18.8" cy="12" r="1.1" fill="#facc15"/><circle cx="7.2" cy="7.2" r="1.1" fill="#facc15"/><circle cx="16.8" cy="7.2" r="1.1" fill="#facc15"/><circle cx="7.2" cy="16.8" r="1.1" fill="#facc15"/><circle cx="16.8" cy="16.8" r="1.1" fill="#facc15"/></svg>`,
+      GBP: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#1e3a8a"/><path d="M0 0L24 24M24 0L0 24" stroke="#fff" stroke-width="4.5"/><path d="M0 0L24 24M24 0L0 24" stroke="#dc2626" stroke-width="2.3"/><path d="M12 0V24M0 12H24" stroke="#fff" stroke-width="6.5"/><path d="M12 0V24M0 12H24" stroke="#dc2626" stroke-width="3.8"/></svg>`,
+      JPY: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#ffffff"/><circle cx="12" cy="12" r="5.5" fill="#dc2626"/></svg>`,
+      AED: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="8" y="0" fill="#16a34a"/><rect width="24" height="8" y="8" fill="#ffffff"/><rect width="24" height="8" y="16" fill="#0f172a"/><rect width="7" height="24" fill="#dc2626"/></svg>`,
+      IDR: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="12" y="0" fill="#dc2626"/><rect width="24" height="12" y="12" fill="#ffffff"/></svg>`,
+      RUB: `<svg class="flag-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="8" y="0" fill="#ffffff"/><rect width="24" height="8" y="8" fill="#2563eb"/><rect width="24" height="8" y="16" fill="#dc2626"/></svg>`
+    };
+
     let allData = [];
     let selectedChartCurrency = 'USD';
     let zoomStartIdx = 0;
     let zoomEndIdx = 0;
     let activePeriodLabel = 'ALL';
     let liveTimerId = null;
+
+    function flagHtml(code, extraClass = '') {
+      const svg = FLAG_SVGS[code];
+      if (!svg) return '';
+      return extraClass ? svg.replace('class="flag-icon"', `class="flag-icon ${extraClass}"`) : svg;
+    }
+
+    function renderLiveTitles() {
+      document.getElementById('liveUsdTitle').innerHTML = `${flagHtml('USD')} USD / ${flagHtml('INR')} INR`;
+      document.getElementById('liveEurTitle').innerHTML = `${flagHtml('EUR')} EUR / ${flagHtml('INR')} INR`;
+    }
+    renderLiveTitles();
 
     function formatDisplayDate(isoDate) {
       if (!isoDate) return '';
@@ -1103,7 +1183,7 @@
           : item.currency;
         return `
           <div class="card">
-            <div class="card-label">${currencyLabelHtml} <span class="card-unit">(${item.unit})</span></div>
+            <div class="card-label">${flagHtml(item.currency)} ${currencyLabelHtml} <span class="card-unit">(${item.unit})</span></div>
             <div class="card-val">₹${item.rate.toFixed(4)}</div>
           </div>
         `;
@@ -1124,6 +1204,8 @@
       const dateSelect = document.getElementById('convDateSelect');
       const fromCurr = document.getElementById('convFromCurrency');
       const toCurr = document.getElementById('convToCurrency');
+      const fromFlag = document.getElementById('convFromFlag');
+      const toFlag = document.getElementById('convToFlag');
       const fromAmt = document.getElementById('convFromAmount');
       const toAmt = document.getElementById('convToAmount');
       const swapBtn = document.getElementById('swapCurrencyBtn');
@@ -1141,6 +1223,11 @@
       fromCurr.value = currencies.includes('USD') ? 'USD' : currencies[1];
       toCurr.value = 'INR';
 
+      function syncConverterFlags() {
+        fromFlag.innerHTML = flagHtml(fromCurr.value);
+        toFlag.innerHTML = flagHtml(toCurr.value);
+      }
+
       function getInrPerUnit(curr, selectedDate) {
         if (curr === 'INR') return 1;
         const row = allData.find(d => d.date === selectedDate && d.currency === curr);
@@ -1149,6 +1236,7 @@
       }
 
       function calculate(direction = 'forward') {
+        syncConverterFlags();
         const selectedDate = dateSelect.value;
         const fromRate = getInrPerUnit(fromCurr.value, selectedDate);
         const toRate = getInrPerUnit(toCurr.value, selectedDate);
@@ -1168,7 +1256,12 @@
           fromAmt.value = isNaN(val) ? '' : (val / crossRate).toFixed(4);
         }
 
-        rateText.innerHTML = `<strong>1 ${fromCurr.value}</strong> = <strong>${crossRate.toFixed(4)} ${toCurr.value}</strong> (as on ${formatDisplayDate(selectedDate)})`;
+        rateText.innerHTML = `
+          <span class="curr-inline">${flagHtml(fromCurr.value)} <strong>1 ${fromCurr.value}</strong></span>
+          =
+          <span class="curr-inline">${flagHtml(toCurr.value)} <strong>${crossRate.toFixed(4)} ${toCurr.value}</strong></span>
+          (as on ${formatDisplayDate(selectedDate)})
+        `;
       }
 
       fromAmt.addEventListener('input', () => calculate('forward'));
@@ -1270,7 +1363,7 @@
       document.getElementById('tableBody').innerHTML = rows.map(r => `
         <tr>
           <td><strong>${formatDisplayDate(r.date)}</strong></td>
-          <td><span class="badge">${r.currency}</span></td>
+          <td><span class="badge">${flagHtml(r.currency)} ${r.currency}</span></td>
           <td class="mono">₹${r.rate.toFixed(4)}</td>
           <td style="color:#64748b">${r.unit}</td>
         </tr>
@@ -1336,7 +1429,7 @@
       const leftH = document.getElementById('scrubberLeftHandle');
       const rightH = document.getElementById('scrubberRightHandle');
 
-      let mode = null; // 'left' | 'right' | 'move' | null
+      let mode = null;
       let startX = 0;
       let snapStartIdx = 0;
       let snapEndIdx = 0;
@@ -1562,7 +1655,7 @@
         hoverDot.setAttribute('cy', pt.y.toFixed(1));
         hoverDot.style.display = 'block';
 
-        ttDate.textContent = `${formatDisplayDate(pt.date)} (${selectedChartCurrency} • ${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
+        ttDate.innerHTML = `${formatDisplayDate(pt.date)} • ${flagHtml(selectedChartCurrency)} ${selectedChartCurrency} (${pt.unit} ${pt.unit > 1 ? 'Units' : 'Unit'})`;
         ttRate.textContent = `₹${pt.rate.toFixed(4)}`;
 
         tooltip.style.left = `${(pt.x / w) * 100}%`;
